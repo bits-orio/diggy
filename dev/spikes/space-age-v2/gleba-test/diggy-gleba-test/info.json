@@ -1,0 +1,8 @@
+{
+  "name": "diggy-gleba-test",
+  "version": "0.1.0",
+  "title": "Diggy Gleba creatures test (dev only)",
+  "author": "diggy spike",
+  "factorio_version": "2.1",
+  "dependencies": ["diggy"]
+}

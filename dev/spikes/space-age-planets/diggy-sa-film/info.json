@@ -1,0 +1,9 @@
+{
+  "name": "diggy-sa-film",
+  "version": "0.0.1",
+  "title": "Diggy Space Age spike filming (dev only)",
+  "author": "bits-orio",
+  "description": "Drives real digging on Space Age planets with the spike branch of Diggy and films it. Never shipped.",
+  "factorio_version": "2.1",
+  "dependencies": ["base >= 2.1", "diggy", "space-age"]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "diggy-wyrm-compare",
+  "version": "0.0.1",
+  "title": "Diggy wyrm: vanilla comparison sprites (dev only)",
+  "author": "dev",
+  "factorio_version": "2.1",
+  "dependencies": ["diggy", "space-age"]
+}
