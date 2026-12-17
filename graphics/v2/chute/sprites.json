@@ -1,0 +1,177 @@
+{
+ "anim-beacon-ne": {
+  "filename": "__diggy__/graphics/v2/chute/anim-beacon-ne.png",
+  "frame_count": 16,
+  "height": 66,
+  "layer": "back",
+  "line_length": 16,
+  "scale": 0.5,
+  "shift": [
+   6.875,
+   -9.2812
+  ],
+  "width": 42
+ },
+ "anim-beacon-nw": {
+  "filename": "__diggy__/graphics/v2/chute/anim-beacon-nw.png",
+  "frame_count": 16,
+  "height": 66,
+  "layer": "back",
+  "line_length": 16,
+  "scale": 0.5,
+  "shift": [
+   -6.8594,
+   -9.2812
+  ],
+  "width": 42
+ },
+ "anim-beacon-se": {
+  "filename": "__diggy__/graphics/v2/chute/anim-beacon-se.png",
+  "frame_count": 16,
+  "height": 40,
+  "layer": "front",
+  "line_length": 16,
+  "scale": 0.5,
+  "shift": [
+   6.7969,
+   4.3594
+  ],
+  "width": 32
+ },
+ "anim-beacon-sw": {
+  "filename": "__diggy__/graphics/v2/chute/anim-beacon-sw.png",
+  "frame_count": 16,
+  "height": 40,
+  "layer": "front",
+  "line_length": 16,
+  "scale": 0.5,
+  "shift": [
+   -6.7969,
+   4.3594
+  ],
+  "width": 32
+ },
+ "anim-winch-e": {
+  "filename": "__diggy__/graphics/v2/chute/anim-winch-e.png",
+  "frame_count": 16,
+  "height": 200,
+  "layer": "back",
+  "line_length": 16,
+  "scale": 0.5,
+  "shift": [
+   7.8438,
+   -3.4219
+  ],
+  "width": 92
+ },
+ "anim-winch-n1": {
+  "filename": "__diggy__/graphics/v2/chute/anim-winch-n1.png",
+  "frame_count": 16,
+  "height": 92,
+  "layer": "back",
+  "line_length": 16,
+  "scale": 0.5,
+  "shift": [
+   -3.5938,
+   -9.8438
+  ],
+  "width": 72
+ },
+ "anim-winch-n2": {
+  "filename": "__diggy__/graphics/v2/chute/anim-winch-n2.png",
+  "frame_count": 16,
+  "height": 92,
+  "layer": "back",
+  "line_length": 16,
+  "scale": 0.5,
+  "shift": [
+   3.5938,
+   -9.8438
+  ],
+  "width": 72
+ },
+ "anim-winch-w": {
+  "filename": "__diggy__/graphics/v2/chute/anim-winch-w.png",
+  "frame_count": 16,
+  "height": 200,
+  "layer": "back",
+  "line_length": 16,
+  "scale": 0.5,
+  "shift": [
+   -7.8438,
+   -3.4219
+  ],
+  "width": 92
+ },
+ "back": {
+  "filename": "__diggy__/graphics/v2/chute/back.png",
+  "height": 1818,
+  "scale": 0.5,
+  "shift": [
+   0.0,
+   -5.0469
+  ],
+  "width": 1462
+ },
+ "front": {
+  "filename": "__diggy__/graphics/v2/chute/front.png",
+  "height": 634,
+  "scale": 0.5,
+  "shift": [
+   0.0,
+   4.5938
+  ],
+  "width": 1502
+ },
+ "haze": {
+  "filename": "__diggy__/graphics/v2/chute/haze.png",
+  "height": 361,
+  "scale": 2.0,
+  "shift": [
+   0.0,
+   -5.4375
+  ],
+  "width": 241
+ },
+ "icon": {
+  "filename": "__diggy__/graphics/v2/chute/icon.png",
+  "icon_size": 64,
+  "mipmap_count": 4
+ },
+ "shadow": {
+  "filename": "__diggy__/graphics/v2/chute/shadow.png",
+  "height": 1920,
+  "scale": 0.5,
+  "shift": [
+   0.375,
+   -4.25
+  ],
+  "width": 1680
+ },
+ "shaft": {
+  "filename": "__diggy__/graphics/v2/chute/shaft.png",
+  "frame_count": 32,
+  "height": 722,
+  "line_length": 10,
+  "scale": 1.0,
+  "shift": [
+   0.0,
+   -5.4688
+  ],
+  "width": 398
+ },
+ "sunpool": {
+  "filename": "__diggy__/graphics/v2/chute/sunpool.png",
+  "height": 256,
+  "scale": 1.6875,
+  "shift": [
+   0.0,
+   0.0
+  ],
+  "width": 256
+ },
+ "technology": {
+  "filename": "__diggy__/graphics/v2/chute/technology.png",
+  "icon_size": 256
+ }
+}
