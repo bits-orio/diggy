@@ -70,13 +70,20 @@ harness_patch_version() { # <mod dir>
 
 # A symlink when the mod targets this engine, else a copy with its
 # factorio_version patched (without git data, run output or dev folders).
+# A link by default. HARNESS_SNAPSHOT=1 copies instead (a snapshot of the
+# tree as it is now), so processes started later (a joining client) load the
+# same files even while someone edits the worktree; run-mp.sh sets it.
 harness_stage_dir() { # <source dir> <destination>
+  local same_version=0
   if [ -z "$ENGINE_VERSION" ] || [ "$(harness_json "$1/info.json" factorio_version)" = "$ENGINE_VERSION" ]; then
+    same_version=1
+  fi
+  if [ $same_version = 1 ] && [ "${HARNESS_SNAPSHOT:-0}" != 1 ]; then
     ln -s "$1" "$2"; return
   fi
   mkdir -p "$2"
   rsync -a --exclude .git --exclude .run --exclude dev --exclude docs --exclude tools --exclude reference "$1/" "$2/"
-  harness_patch_version "$2"
+  [ $same_version = 1 ] || harness_patch_version "$2"
 }
 
 # One DEPS entry. A folder is staged like this mod; with a git branch, that

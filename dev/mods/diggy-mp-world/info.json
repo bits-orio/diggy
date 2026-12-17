@@ -1,0 +1,9 @@
+{
+  "name": "diggy-mp-world",
+  "version": "0.1.0",
+  "title": "Diggy MP test world (dev only)",
+  "author": "bits-orio",
+  "description": "Dev-only world for dev/run-mp.sh: keeps the cave creatures of every planet region active so a client joins mid-action. Never released.",
+  "factorio_version": "2.1",
+  "dependencies": ["diggy", "diggy-dev", "? alien-wildlife-enemies"]
+}

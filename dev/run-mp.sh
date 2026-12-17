@@ -15,6 +15,10 @@
 #                         every packet that long each way (100 is a 200 ms round
 #                         trip). A fresh client starts at 32 ticks of latency on
 #                         any network; the server lowers it within about 20 s.
+#   HARNESS_RUN=<dir>     run folder (default .run/mp), so parallel runs do not collide
+#   HARNESS_SNAPSHOT=0    link the worktree instead of copying it (default 1: a
+#                         snapshot, so server and client load the same files
+#                         even while someone edits the tree)
 #   HARNESS_PORT=<port>   server port (default: a free port the game picks;
 #                         MP_PORT in harness.conf on engines before 2.1.25)
 set -uo pipefail
@@ -23,7 +27,10 @@ DEV="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$DEV/harness-lib.sh"
 # shellcheck source=vdisplay.sh
 . "$DEV/vdisplay.sh"
-RUN="$REPO/.run/mp"
+RUN="${HARNESS_RUN:-$REPO/.run/mp}"
+# Server and client load the mods at different times: stage snapshots, not
+# links, so an edit in between can't make them run different code.
+export HARNESS_SNAPSHOT="${HARNESS_SNAPSHOT:-1}"
 JOIN_AFTER="${1:-20}"
 STAY="${2:-30}"
 SET="${3:-${SETS[0]}}"
@@ -45,7 +52,7 @@ JSON
 SERVER=$!
 PORT="$(harness_bound_port "$RUN/server.log")" || { echo "server never hosted"; tail -20 "$RUN/server.log"; kill $SERVER 2>/dev/null; exit 1; }
 echo "server pid=$SERVER port=$PORT, client joins in ${JOIN_AFTER}s"
-timeout "$JOIN_AFTER" tail -f /dev/null
+sleep "$JOIN_AFTER"  # not `tail -f /dev/null`: with the inotify watch limit used up it returns at once
 vdisplay_start "$RUN" 1280x720 || { kill $SERVER; exit 1; }
 RELAY=""; JOIN_PORT="$PORT"
 if [ -n "${HARNESS_MP_DELAY:-}" ]; then
@@ -64,7 +71,7 @@ for _ in $(seq 1 180); do
   kill -0 "$CLIENT" 2>/dev/null || break
   sleep 1
 done
-grep -qi "joined the game" "$RUN/server.log" && { echo "joined, staying ${STAY}s"; timeout "$STAY" tail -f /dev/null; }
+grep -qi "joined the game" "$RUN/server.log" && { echo "joined, staying ${STAY}s"; sleep "$STAY"; }
 kill $CLIENT 2>/dev/null; sleep 1; kill $SERVER 2>/dev/null; sleep 1
 kill -9 $CLIENT $SERVER 2>/dev/null; [ -z "$RELAY" ] || kill $RELAY 2>/dev/null; vdisplay_stop "$RUN"
 if [ -n "$ABBR" ]; then

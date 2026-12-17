@@ -1,0 +1,9 @@
+{
+  "name": "diggy-legacy-test",
+  "version": "0.1.0",
+  "title": "Diggy old-save test (dev only)",
+  "author": "bits-orio",
+  "description": "Dev-only, for dev/run-legacy.sh: digs in a save made with the previous Diggy release, then checks that the current Diggy keeps that world. Never released.",
+  "factorio_version": "2.1",
+  "dependencies": ["diggy", "? diggy-dev"]
+}
