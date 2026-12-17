@@ -28,18 +28,19 @@ local FLOOR_CODES = {
 -- Ceiling support per flooring code (own cell only), by tile code.
 mirror.FLOOR_SUPPORT = { [3] = 0.03, [4] = 0.04, [5] = 0.06 }
 
-local ROCK_NAMES = { "diggy-rock", "diggy-tree", "diggy-rubble" }
-local WALL_NAMES = { "stone-wall", "nuclear-reactor" }
-
--- Wall strength is host-tunable. Records carry the value they were built
--- with, so a settings change wipes the mirror (control.lua) and records
--- rebuild with the new strength.
-local function support_strength(name)
-    if name == "stone-wall" then
-        return settings.global["diggy-wall-support"].value
-    end
-    return 6 -- nuclear reactor
+local ROCK_NAMES = require("scripts.planets").wall_names()
+local pools = require("scripts.lib.pools")
+-- supports come from one table (scripts/lib/support_table.lua).
+local support_table = require("scripts.lib.support_table")
+local WALL_NAMES = support_table.names
+local REACH_BONUS = setmetatable({}, { __index = function(_, k) return support_table.reach(k) end })
+local support_strength = support_table.strength
+-- Supports that crowd each other (stone walls and the wall tiers, mixed).
+local CROWD_NAMES = {}
+for _, n in pairs(support_table.names) do
+    if support_table.rows[n].crowd then CROWD_NAMES[#CROWD_NAMES + 1] = n end
 end
+local function crowds(name) return support_table.rows[name] ~= nil and support_table.rows[name].crowd == true end
 
 -- surfaces[surface_index][chunk_x][chunk_y] = {
 --   grid = int[1024], walls = { {x, y, s, f} ... }, idle = bool }
@@ -71,7 +72,7 @@ end
 
 local function code_for(name)
     if name == "out-of-map" then return 0 end
-    if name:find("water", 1, true) then return 1 end
+    if pools.is_pool(name) then return 1 end
     return FLOOR_CODES[name] or 2
 end
 
@@ -97,12 +98,12 @@ local function sync_chunk(surface, cx32, cy32)
         for _, e in pairs(surface.find_entities_filtered { area = area, name = WALL_NAMES }) do
             local p = e.position
             local record =
-                { x = math.floor(p.x), y = math.floor(p.y), s = support_strength(e.name), f = e.force.index }
-            if e.name == "stone-wall" then
-                -- Crowding fact: how many stone walls touch this one
+                { x = math.floor(p.x), y = math.floor(p.y), s = support_strength(e.name), f = e.force.index, r = REACH_BONUS[e.name] }
+            if crowds(e.name) then
+                -- Crowding fact: how many walls touch this one
                 -- (8-way). Reactors neither crowd nor get crowded.
                 record.n = surface.count_entities_filtered {
-                    name = "stone-wall",
+                    name = CROWD_NAMES,
                     area = { { record.x - 1, record.y - 1 }, { record.x + 2, record.y + 2 } },
                 } - 1
             end
@@ -277,11 +278,11 @@ function mirror.support_added(entity)
     if not chunk then return end
     local x, y = math.floor(entity.position.x), math.floor(entity.position.y)
     local si = entity.surface.index
-    local record = { x = x, y = y, s = support_strength(entity.name), f = entity.force.index }
-    if entity.name == "stone-wall" then
+    local record = { x = x, y = y, s = support_strength(entity.name), f = entity.force.index, r = REACH_BONUS[entity.name] }
+    if crowds(entity.name) then
         -- The entity already exists in the engine: count includes it.
         record.n = entity.surface.count_entities_filtered {
-            name = "stone-wall",
+            name = CROWD_NAMES,
             area = { { x - 1, y - 1 }, { x + 2, y + 2 } },
         } - 1
         for _, v in pairs(adjacent_wall_records(entity.surface, x, y)) do

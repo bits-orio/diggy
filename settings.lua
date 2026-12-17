@@ -9,6 +9,13 @@ data:extend({
         maximum_value = 40,
         order = "a",
     },
+    {
+        type = "bool-setting",
+        setting_type = "startup",
+        name = "diggy-planet-caves",
+        default_value = true,
+        order = "a-b",
+    },
     -- Runtime: difficulty knobs, host-tunable mid-game.
     {
         type = "double-setting",

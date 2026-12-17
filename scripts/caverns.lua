@@ -9,8 +9,11 @@ local treasure = require("scripts.treasure")
 local dig_spawner = require("scripts.dig_spawner")
 local collapse = require("scripts.collapse")
 local pop_text = require("scripts.pop_text")
+local oasis = require("scripts.v2.oasis")
+local planets = require("scripts.planets")
 
 local caverns = {}
+oasis.caverns = caverns -- the oasis steps its guard pockets through caverns.guard_step
 
 
 function caverns.on_init()
@@ -29,7 +32,14 @@ collapse.protection_check = function(surface, x, y)
     for _, room in pairs(storage.cavern_rooms or {}) do
         if room.protected and room.surface_index == surface.index then
             local dx, dy = x - room.cx, y - room.cy
-            if dx * dx + dy * dy <= (room.radius + 2) * (room.radius + 2) then
+            if room.kind == "sanctuary" then
+                -- Exactly the flagstone disc (a 2x2 cell counts if any of its tiles is in it)
+                local r2 = room.radius * room.radius
+                if (dx * dx + dy * dy <= r2) or ((dx + 1) ^ 2 + dy * dy <= r2) or (dx * dx + (dy + 1) ^ 2 <= r2)
+                    or ((dx + 1) ^ 2 + (dy + 1) ^ 2 <= r2) then
+                    return true
+                end
+            elseif dx * dx + dy * dy <= (room.radius + 2) * (room.radius + 2) then
                 return true
             end
         end
@@ -129,7 +139,28 @@ local function populate_hoard(surface, cx, cy, radius, seed, depth)
     end
 end
 
+-- A derelict ship sealed in rock; its chest holds a star chart
+-- that unlocks a planet discovery for whoever opens it (control.lua).
+local function populate_derelict(surface, cx, cy, radius)
+    surface.create_entity { name = "crash-site-spaceship", position = { cx, cy - 1 }, force = "neutral" }
+    for i, n in pairs({ "crash-site-spaceship-wreck-big-1", "crash-site-spaceship-wreck-medium-1", "crash-site-spaceship-wreck-medium-2" }) do
+        local a = i * 2.1
+        local pos = surface.find_non_colliding_position(n, { cx + math.cos(a) * (radius - 3), cy + math.sin(a) * (radius - 3) }, 3, 0.5)
+        if pos then surface.create_entity { name = n, position = pos, force = "neutral" } end
+    end
+    local pos = surface.find_non_colliding_position("crash-site-chest-1", { cx - 3, cy + 4 }, 4, 0.5)
+    local chest = pos and surface.create_entity { name = "crash-site-chest-1", position = pos, force = "neutral" }
+    if chest then
+        chest.insert { name = "processing-unit", count = 20 }
+        storage.derelict_charts = storage.derelict_charts or {}
+        storage.derelict_charts[chest.unit_number] = "planet-discovery-vulcanus"
+    end
+end
+
 local function populate_sanctuary(surface, cx, cy, radius, seed)
+    -- An oasis blessed by the ancients (flagstones, basin,
+    -- monoliths, glow); the old grass-and-pool look without the art.
+    if oasis.available() then return oasis.build(surface, cx, cy, radius, seed) end
     local tiles = {}
     for x = cx - radius, cx + radius do
         for y = cy - radius, cy + radius do
@@ -191,11 +222,38 @@ local function arm_room(room)
     force.print({ "diggy.cavern-armed" })
 end
 
+-- The guards of an oasis pocket: ordinary spawners and worms,
+-- stronger with depth (the evolution ladder, floored by depth like the dig
+-- spawns), planet-flavoured where the planet has nests. Fulgora has no enemies.
+local GUARD -- spec of the pocket being made: { spawners = n, worms = n }
+local function populate_guard(surface, cx, cy, radius, seed, depth)
+    local evolution = math.max(game.forces.enemy.get_evolution_factor(surface), math.min(depth / 1500, 0.9))
+    local planet = planets.threat_tier(surface, evolution, cx, cy)
+    if planet == false then return {} end
+    local tier = dig_spawner.tier_for(evolution)
+    local center = { cx + 0.5, cy + 0.5 }
+    for i = 1, GUARD.spawners do
+        local a = (planet and planet.nest1) or "biter-spawner"
+        local b = (planet and planet.nest2) or "spitter-spawner"
+        local name = hash.roll(seed, cx, cy, S_CONTENT + 10 + i) < 0.6 and a or b
+        local proto = prototypes.entity[name]
+        if proto and proto.type == "unit-spawner" then
+            local spot = surface.find_non_colliding_position(name, center, radius, 0.5)
+            local nest = spot and surface.create_entity { name = name, position = spot, force = "enemy" }
+            if nest and planet and planet.frozen then require("scripts.ice").freeze(nest) end
+        end
+    end
+    return spawn_worms(surface, cx, cy, radius, seed, math.max(1, GUARD.worms))
+end
+
 -- Returns radius, opened_count. A "room" that overlaps mostly already-open
 -- space (re-trigger over a hall, old cavern) opens nothing — skip contents,
 -- registration and debt entirely; there is no new room there.
+-- caverns.debug_room (tests, filming) forces a room kind, and optionally its radius.
+local FORCE_KIND
+local FORCE_RADIUS
 local function make_room(surface, cx, cy, seed, force, carved)
-    local radius = hash.range(seed, cx, cy, S_RADIUS, 6, 14)
+    local radius = FORCE_RADIUS or hash.range(seed, cx, cy, S_RADIUS, 6, 14)
     local depth = math.sqrt(cx * cx + cy * cy)
 
     local pool, total = {}, 0
@@ -215,27 +273,68 @@ local function make_room(surface, cx, cy, seed, force, carved)
         end
     end
 
+    if FORCE_KIND then
+        for _, r in pairs(ROOM_TYPES) do
+            if r.kind == FORCE_KIND then picked = r end
+        end
+        if FORCE_KIND == "derelict" then picked = { kind = "derelict" } end
+        if FORCE_KIND == "guard" then picked = { kind = "guard" } end
+    end
+
+    -- An oasis is a big hall (oasis.radius), and only opens
+    -- on fresh rock away from other oases; otherwise it is an ordinary room.
+    if picked.kind == "sanctuary" and oasis.available() then
+        if FORCE_KIND or oasis.fits(surface, cx, cy, oasis.radius(seed, cx, cy)) then
+            radius = FORCE_RADIUS or oasis.radius(seed, cx, cy)
+        else
+            picked = ROOM_TYPES[1]
+        end
+    end
+
     -- Sanctuaries replace terrain, so veins would end up under water; skip them.
     local room_tiles, opened = {}, {}
-    carve_disc(surface, cx, cy, radius, force, room_tiles, picked.kind == "sanctuary", opened)
+    if picked.kind == "sanctuary" and oasis.available() then
+        -- Bulk carve (one entity query, only the rim feeds the frontier)
+        local rim, voids = oasis.carve(world, surface, cx, cy, radius, force)
+        room_tiles = rim
+        for i = 1, voids do opened[i] = true end
+    else
+        carve_disc(surface, cx, cy, radius, force, room_tiles, picked.kind == "sanctuary", opened)
+    end
     for _, t in pairs(room_tiles) do carved[#carved + 1] = t end
     if #opened < 10 then
         return radius, #opened
     end
 
 
-    local worm_ids = {}
+    local worm_ids, decor = {}, nil
     if picked.kind == "nest" then
         worm_ids = populate_nest(surface, cx, cy, radius, seed)
     elseif picked.kind == "hoard" then
         populate_hoard(surface, cx, cy, radius, seed, depth)
         worm_ids = spawn_worms(surface, cx, cy, radius, seed, guarded_count(1))
     elseif picked.kind == "sanctuary" then
-        populate_sanctuary(surface, cx, cy, radius, seed)
+        decor = populate_sanctuary(surface, cx, cy, radius, seed)
+    elseif picked.kind == "guard" then
+        worm_ids = populate_guard(surface, cx, cy, radius, seed, depth)
+    elseif picked.kind == "derelict" then
+        populate_derelict(surface, cx, cy, radius)
+        worm_ids = spawn_worms(surface, cx, cy, radius, seed, guarded_count(1))
     else
         worm_ids = spawn_worms(surface, cx, cy, radius, seed, guarded_count(1))
     end
 
+    -- A sanctuary is registered as a room that stays protected for good, so
+    -- protection_check covers it (otherwise the first wall inside would arm it).
+    if picked.kind == "sanctuary" then
+        local id = storage.next_cavern_id
+        storage.next_cavern_id = id + 1
+        storage.cavern_rooms[id] = {
+            id = id, surface_index = surface.index, cx = cx, cy = cy, radius = radius,
+            force_index = force and force.index or game.forces.player.index,
+            worms = 0, protected = true, kind = "sanctuary", decor = decor,
+        }
+    end
     -- Sanctuaries are truly stable; every other room owes the ceiling its
     -- due — immediately if nothing guards it, or once its last worm dies.
     if picked.kind ~= "sanctuary" then
@@ -258,6 +357,20 @@ local function make_room(surface, cx, cy, seed, force, carved)
         if not room.protected then
             arm_room(room)
             storage.cavern_rooms[id] = nil
+        end
+    end
+    -- Guards sit in pockets of rock around the hall (tier 2 and up).
+    -- They are made one per tick from a storage queue (caverns.guard_step), so the
+    -- breach tick stays cheap; the rock around the hall is already walled meanwhile.
+    if picked.kind == "sanctuary" and oasis.available() then
+        local plan = oasis.guard_plan(cx, cy, radius, seed)
+        if #plan > 0 then
+            storage.oasis_guards = storage.oasis_guards or {}
+            for _, g in pairs(plan) do
+                storage.oasis_guards[#storage.oasis_guards + 1] = { surface_index = surface.index, seed = seed,
+                    force_index = force and force.index or nil, g = g }
+            end
+            oasis.wake("oasis-guards")
         end
     end
     return radius, #opened
@@ -318,6 +431,42 @@ function caverns.on_heartbeat()
             end
         end
     end
+end
+
+-- Force a room of a given kind (tests and filming; see the diggy-dev mod).
+function caverns.debug_room(surface, cx, cy, kind, force, radius) -- radius
+    local carved = {}
+    FORCE_KIND, FORCE_RADIUS = kind, radius
+    radius = make_room(surface, cx, cy, surface.map_gen_settings.seed, force, carved)
+    FORCE_KIND, FORCE_RADIUS = nil, nil
+    world.advance_frontier(surface, carved)
+    return radius
+end
+
+-- Make the next queued guard pocket (one per tick).
+function caverns.guard_step()
+    local q = storage.oasis_guards
+    local job = q and table.remove(q, 1)
+    if not job then
+        oasis.sleep("oasis-guards")
+        return
+    end
+    local surface = game.surfaces[job.surface_index]
+    if not (surface and surface.valid) then return end
+    local g = job.g
+    local prof = helpers.create_profiler()
+    local fresh = surface.count_tiles_filtered { position = { g.x + 0.5, g.y + 0.5 }, radius = g.r + 2,
+        name = "out-of-map", invert = true }
+    if fresh <= 6 then
+        local saved_kind, saved_radius, saved_guard = FORCE_KIND, FORCE_RADIUS, GUARD
+        FORCE_KIND, FORCE_RADIUS, GUARD = "guard", g.r, g
+        local carved = {}
+        make_room(surface, g.x, g.y, job.seed, job.force_index and game.forces[job.force_index] or nil, carved)
+        FORCE_KIND, FORCE_RADIUS, GUARD = saved_kind, saved_radius, saved_guard
+        world.advance_frontier(surface, carved)
+    end
+    prof.stop()
+    log { "", "OASIS_GEN guard_pocket left=", #q, " ", prof }
 end
 
 function caverns.on_dig(dig)

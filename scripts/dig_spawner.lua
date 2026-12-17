@@ -4,8 +4,15 @@
 -- which follows the team's own evolution. This module is the seed the threat
 -- registry (ADR 0002) grows from.
 local hash = require("scripts.lib.hash")
+local planets = require("scripts.planets")
+-- World is required lazily (world -> collapse -> ... load order).
+local world_module
+local function require_world() return world_module end
+local ice = require("scripts.ice")
+local function require_ice_freeze(nest) ice.freeze(nest) end
 
 local dig_spawner = {}
+function dig_spawner.set_world(w) world_module = w end
 
 -- No hostiles shallower than this; the carve-out and early base stay calm.
 local PEACEFUL_DEPTH = 65
@@ -48,6 +55,7 @@ local function spawn_units(surface, position, tier, seed, x, y, count_override)
     local evolution = game.forces.enemy.get_evolution_factor(surface)
     local min_pack, max_pack = pack_bounds(depth, evolution)
     local multiplier = settings.global["diggy-pack-size-multiplier"].value
+    if not tier.biter then return end
     local count = math.max(1,
         math.floor((count_override or hash.range(seed, x, y, S_COUNT, min_pack, max_pack)) * multiplier + 0.5))
     for i = 1, count do
@@ -66,16 +74,35 @@ local function spawn_nest(surface, position, tier, seed, x, y)
         } >= NEST_CAP then
         return spawn_units(surface, position, tier, seed, x, y)
     end
-    local name = hash.roll(seed, x, y, S_NEST_KIND) < 0.6 and "biter-spawner" or "spitter-spawner"
+    local name = hash.roll(seed, x, y, S_NEST_KIND) < 0.6 and (tier.nest1 or "biter-spawner") or (tier.nest2 or "spitter-spawner")
+    -- A demolisher needs room: it wakes in a chamber it breaks open
+    -- around the dig (The Cave's envelope idea), then bores on.
+    local proto = prototypes.entity[name]
+    if proto and proto.type == "segmented-unit" then
+        local world = require_world()
+        local carved = {}
+        for dx = -6, 6 do
+            for dy = -6, 6 do
+                if dx * dx + dy * dy <= 36 and world.carve_tile(surface, x + dx, y + dy, nil, true) then
+                    carved[#carved + 1] = { x + dx, y + dy }
+                end
+            end
+        end
+        world.advance_frontier(surface, carved)
+        surface.create_entity { name = "big-explosion", position = position }
+        surface.create_entity { name = name, position = position, force = "enemy" }
+        return
+    end
     -- A spawner needs open space; in a tight tunnel fall back to a worm, and
     -- failing even that, to units.
     local spot = surface.find_non_colliding_position(name, position, 5, 0.5)
-    if not spot then
+    if not spot and tier.worm then
         name = tier.worm
         spot = surface.find_non_colliding_position(name, position, 3, 0.5)
     end
     if spot then
-        surface.create_entity { name = name, position = spot, force = "enemy" }
+        local nest = surface.create_entity { name = name, position = spot, force = "enemy" }
+        if nest and tier.frozen then require_ice_freeze(nest) end
     else
         spawn_units(surface, position, tier, seed, x, y)
     end
@@ -100,6 +127,9 @@ function dig_spawner.on_dig(dig)
     end
 
     local tier = tier_for(game.forces.enemy.get_evolution_factor(surface))
+    local planet_tier = planets.threat_tier(surface, game.forces.enemy.get_evolution_factor(surface), x, y)
+    if planet_tier == false then return end
+    if planet_tier then tier = planet_tier end
     if roll < nest_chance then
         spawn_nest(surface, position, tier, seed, x, y)
     else

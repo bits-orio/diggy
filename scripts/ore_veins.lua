@@ -4,8 +4,11 @@
 -- team worlds always yields identical veins. Veins never exist until dug.
 local Simplex = require("scripts.lib.simplex")
 local hash = require("scripts.lib.hash")
+local planets = require("scripts.planets")
+local pools = require("scripts.lib.pools")
 
 local ore_veins = {}
+local place_find -- defined below materialize
 
 -- Hash stream ids (keep unique across all dig modules).
 local S_OIL_WELL = 90
@@ -72,31 +75,35 @@ function ore_veins.materialize(surface, tile_x, tile_y, force)
     local x, y = tile_x + 0.5, tile_y + 0.5
 
     local tile = surface.get_tile(tile_x, tile_y)
-    if not tile.valid or tile.name:find("water", 1, true) then
+    if not tile.valid or pools.is_pool(tile.name) then
         return
     end
 
     local distance = math.sqrt(x * x + y * y)
     local seed = surface.map_gen_settings.seed
+    local theme = planets.theme(surface, tile_x, tile_y)
+    local well_name = (theme and theme.well) or (theme and theme.ores and nil) or "crude-oil"
+    if theme and theme.ores and not theme.well then well_name = nil end
+    local ore_list = (theme and theme.ores) or ORES
 
     -- Oil is not a tendril: a broad field noise marks oil regions, and sparse
     -- seed-keyed wells scatter inside them in 2D (contour-following made
     -- wells line up in adjacent rows). Richness is its own scale — oil
     -- doesn't get the solid-ore 4x.
-    if distance > OIL.min_depth then
+    if well_name and distance > OIL.min_depth then
         local field = Simplex.d2(x * OIL.field_scale, y * OIL.field_scale, seed + OIL.seed)
         if field > OIL.field_threshold
             and is_well_champion(seed, math.floor(x), math.floor(y)) then
             local created = surface.create_entity {
-                name = "crude-oil",
+                name = well_name,
                 position = { x, y },
                 amount = math.floor((OIL.base + distance * OIL.per_dist) * (1 + distance / 400)),
             }
             -- Wells are scattered, so use a field-sized radius for the
             -- first-discovery notice or every well would announce itself.
             if created and force
-                and surface.count_entities_filtered { name = "crude-oil", position = { x, y }, radius = 12 } <= 1 then
-                force.print({ "diggy.vein-discovered", "[entity=crude-oil]", created.localised_name })
+                and surface.count_entities_filtered { name = well_name, position = { x, y }, radius = 12 } <= 1 then
+                force.print({ "diggy.vein-discovered", "[entity=" .. well_name .. "]", created.localised_name })
             end
             return
         end
@@ -109,7 +116,7 @@ function ore_veins.materialize(surface, tile_x, tile_y, force)
     local width_mult = math.min(1 + distance / 350, 3.5)
     local richness_mult = (1 + distance / 400) * 2
 
-    for _, ore in pairs(ORES) do
+    for _, ore in pairs(ore_list) do
         if distance > ore.min_depth then
             local noise = Simplex.d2(x * TENDRIL_SCALE, y * TENDRIL_SCALE, seed + ore.seed)
             if math.abs(noise) < ore.width * width_mult then
@@ -129,7 +136,24 @@ function ore_veins.materialize(surface, tile_x, tile_y, force)
             end
         end
     end
+    if theme and theme.finds then place_find(surface, theme, tile_x, tile_y, seed) end
 end
+
+-- Planet "finds" keep Space Age research triggers reachable (mine a
+-- volcanic rock, a vault, a stromatolite, a plant, an iceberg). Rolled on
+-- opened floor that got no vein; seed-keyed like everything else.
+local S_FIND = 95
+function place_find(surface, theme, x, y, seed)
+    for i, f in pairs(theme.finds or {}) do
+        if prototypes.entity[f.name] and hash.roll(seed, x, y, S_FIND + i) < f.chance then
+            -- Big finds (a vault) sit embedded in the rock around the tile.
+            local pos = f.embed and { x + 0.5, y + 0.5 } or surface.find_non_colliding_position(f.name, { x + 0.5, y + 0.5 }, 2, 0.5)
+            if pos then surface.create_entity { name = f.name, position = pos } end
+            return
+        end
+    end
+end
+ore_veins.place_find = place_find
 
 function ore_veins.on_dig(dig)
     ore_veins.materialize(dig.surface, math.floor(dig.position.x), math.floor(dig.position.y), dig.force)

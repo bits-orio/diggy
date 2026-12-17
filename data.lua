@@ -1,4 +1,6 @@
 require("prototypes.rock")
 require("prototypes.tree")
+require("prototypes.planets")
 require("prototypes.map_gen")
 require("prototypes.technology")
+require("prototypes.v2.init")

@@ -10,6 +10,7 @@
     "base >= 2.1",
     "? multi-team-support >= 0.4.47",
     "? open-discord-bridge",
-    "? space-age"
+    "? space-age",
+    "? alien-wildlife-enemies"
   ]
 }

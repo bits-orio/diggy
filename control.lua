@@ -1,3 +1,5 @@
+local bus = require("scripts.lib.bus")
+local support_table = require("scripts.lib.support_table")
 local mts = require("scripts.mts")
 local mirror = require("scripts.lib.mirror")
 local pop_text = require("scripts.pop_text")
@@ -7,14 +9,27 @@ local threats = require("scripts.threats")
 require("scripts.integrations.mother")
 local dig_tracker = require("scripts.dig_tracker")
 local dig_spawner = require("scripts.dig_spawner")
+dig_spawner.set_world(world)
 local dig_yield = require("scripts.dig_yield")
 local ore_veins = require("scripts.ore_veins")
 local treasure = require("scripts.treasure")
 local caverns = require("scripts.caverns")
+local chute = require("scripts.chute")
+local skylights = require("scripts.v2.skylights")
+local noise = require("scripts.v2.noise")
+local ice = require("scripts.ice")
+local regrowth = require("scripts.regrowth")
+-- Inside a chute's open sky there is no ceiling to judge.
+collapse.sky_check = chute.covers
+local caverns_protection = collapse.protection_check
+collapse.protection_check = function(surface, x, y)
+    return chute.covers(surface, x, y) or (caverns_protection ~= nil and caverns_protection(surface, x, y))
+end
 local charting = require("scripts.charting")
 local install_guard = require("scripts.install_guard")
 local admin_kit = require("scripts.admin_kit")
 local sim = require("scripts.sim")
+local planets = require("scripts.planets")
 
 -- No crashed spaceship in a cave: disable freeplay's crash site and intro.
 -- (Mods init before the freeplay scenario reads these flags.)
@@ -57,13 +72,39 @@ script.on_init(function()
     install_guard.on_init()
     -- Guard first: on a mid-save install the world conversion must not run,
     -- or it would void an existing base.
+    -- The same guard decides the planet regions: a map that already has a
+    -- world never gets them (see planets.start_save).
+    planets.start_save(storage.mid_save_install)
     if not storage.mid_save_install then
         world.on_init()
     end
     dig_spawner.apply_expansion_setting()
+    bus.run_init()
 end)
 
+-- A save made before the planet regions (Diggy 0.3.1 and older) keeps the
+-- world it has: Nauvis stays as it was generated, planet surfaces that were
+-- already visited stay vanilla, only ground that does not exist yet follows
+-- the new rules. Players who had researched the rocket silo get the rocket
+-- chute research with it, so the silo they can build stays buildable.
+local function adopt_old_save()
+    if storage.regions ~= nil then return end
+    local kept = planets.start_save(true)
+    for _, force in pairs(game.forces) do
+        local silo = force.technologies["rocket-silo"]
+        local chute_tech = force.technologies["diggy-rocket-chute"]
+        if silo and silo.researched and chute_tech and not chute_tech.researched then
+            chute_tech.researched = true
+        end
+    end
+    game.print({ "diggy.old-save-kept" })
+    if #kept > 0 and settings.startup["diggy-planet-caves"].value then
+        game.print({ "diggy.old-save-planets", table.concat(kept, ", ") })
+    end
+end
+
 script.on_configuration_changed(function()
+    adopt_old_save()
     if not storage.pending_collapses then collapse.on_init() end
     -- ADR 0008: the stress ledger is gone; clear dead state from old saves.
     storage.stress = nil
@@ -147,9 +188,11 @@ script.on_configuration_changed(function()
             game.print({ "diggy.setting-rebased", { "mod-setting-name." .. name }, tostring(r.new) })
         end
     end
+    bus.run_init()
 end)
 
-local COVER = { ["diggy-rock"] = true, ["diggy-tree"] = true, ["diggy-rubble"] = true }
+local COVER = {}
+for _, n in pairs(require("scripts.planets").wall_names()) do COVER[n] = true end
 
 -- A dig is the death/mining of a cover entity. Snapshot the context up front:
 -- handlers may invalidate the dying entity as a side effect, so none of them
@@ -192,6 +235,8 @@ local function on_dig(event)
     threats.on_dig(dig)
     caverns.on_dig(dig)
     charting.on_dig(dig)
+    skylights.on_dig(dig.surface, dig.position.x, dig.position.y)
+    noise.on_dig(dig.surface, dig.position)
     -- Geometry changed: re-evaluate stress around the dig (after the
     -- frontier advance and any carving, so the world is current).
     collapse.evaluate_around(dig.surface, dig.position, nil, dig.player_index)
@@ -228,7 +273,13 @@ end
 for _, name in pairs({ "small-worm-turret", "medium-worm-turret", "big-worm-turret", "behemoth-worm-turret" }) do
     removal_filter[#removal_filter + 1] = { filter = "name", name = name }
 end
+if prototypes.entity["diggy-seismic-charge"] then
+    removal_filter[#removal_filter + 1] = { filter = "name", name = "diggy-seismic-charge" }
+end
 local NESTS = { ["biter-spawner"] = true, ["spitter-spawner"] = true }
+for _, n in pairs({ "gleba-spawner", "gleba-spawner-small" }) do
+    if prototypes.entity[n] then NESTS[n] = true end
+end
 for name in pairs(NESTS) do
     removal_filter[#removal_filter + 1] = { filter = "name", name = name }
 end
@@ -243,6 +294,13 @@ local WORMS = {
 
 local function on_removed(event)
     local entity = event.entity
+    if entity.name == "diggy-seismic-charge" then
+        -- Only a detonation (death) brings the roof down.
+        if event.name == defines.events.on_entity_died then
+            collapse.force_area(entity.surface, entity.position.x, entity.position.y, 6)
+        end
+        return
+    end
     if COVER[entity.name] then
         if event.buffer then
             dig_yield.on_player_mined(event)
@@ -257,27 +315,28 @@ local function on_removed(event)
         -- everything its live reach was holding up.
         mirror.support_removed(entity)
         collapse.evaluate_around(entity.surface, entity.position,
-            collapse.reach_radius(entity.force), event.player_index)
+            collapse.reach_radius(entity.force) + (support_table.reach(entity.name) or 0), event.player_index)
     end
 end
 
-script.on_event(defines.events.on_player_mined_entity, on_removed, removal_filter)
-script.on_event(defines.events.on_robot_mined_entity, on_removed, removal_filter)
-script.on_event(defines.events.on_entity_died, on_removed, removal_filter)
+bus.on(defines.events.on_player_mined_entity, on_removed, removal_filter)
+bus.on(defines.events.on_robot_mined_entity, on_removed, removal_filter)
+bus.on(defines.events.on_entity_died, on_removed, removal_filter)
 
-local support_filter = {
-    { filter = "name", name = "stone-wall" },
-    { filter = "name", name = "nuclear-reactor" },
-}
+local support_filter = { { filter = "type", type = "rocket-silo" } }
+for _, n in pairs(support_table.names) do
+    support_filter[#support_filter + 1] = { filter = "name", name = n }
+end
 local function on_built(event)
     local entity = event.entity
+    if entity.type == "rocket-silo" then return chute.on_built(event) end
     mirror.support_added(entity)
-    collapse.evaluate_around(entity.surface, entity.position, collapse.reach_radius(entity.force))
+    collapse.evaluate_around(entity.surface, entity.position, collapse.reach_radius(entity.force) + (support_table.reach(entity.name) or 0))
 end
-script.on_event(defines.events.on_built_entity, on_built, support_filter)
-script.on_event(defines.events.on_robot_built_entity, on_built, support_filter)
-script.on_event(defines.events.script_raised_built, on_built, support_filter)
-script.on_event(defines.events.script_raised_revive, on_built, support_filter)
+bus.on(defines.events.on_built_entity, on_built, support_filter)
+bus.on(defines.events.on_robot_built_entity, on_built, support_filter)
+bus.on(defines.events.script_raised_built, on_built, support_filter)
+bus.on(defines.events.script_raised_revive, on_built, support_filter)
 
 local function on_tiles_changed(surface, tiles, player_index)
     for _, t in pairs(tiles) do
@@ -285,24 +344,24 @@ local function on_tiles_changed(surface, tiles, player_index)
         collapse.evaluate_around(surface, t.position, 3, player_index)
     end
 end
-script.on_event(defines.events.on_player_built_tile, function(event)
+bus.on(defines.events.on_player_built_tile, function(event)
     on_tiles_changed(game.surfaces[event.surface_index], event.tiles, event.player_index)
 end)
-script.on_event(defines.events.on_robot_built_tile, function(event)
+bus.on(defines.events.on_robot_built_tile, function(event)
     on_tiles_changed(event.robot.surface, event.tiles)
 end)
-script.on_event(defines.events.on_player_mined_tile, function(event)
+bus.on(defines.events.on_player_mined_tile, function(event)
     on_tiles_changed(game.surfaces[event.surface_index], event.tiles, event.player_index)
 end)
-script.on_event(defines.events.on_robot_mined_tile, function(event)
+bus.on(defines.events.on_robot_mined_tile, function(event)
     on_tiles_changed(event.robot.surface, event.tiles)
 end)
 -- Other mods (MTS included) may re-tile script-side; stay current.
-script.on_event(defines.events.script_raised_set_tiles, function(event)
+bus.on(defines.events.script_raised_set_tiles, function(event)
     on_tiles_changed(game.surfaces[event.surface_index], event.tiles)
 end)
 
-script.on_nth_tick(30, function()
+bus.nth(30, function()
     collapse.on_heartbeat()
     caverns.on_heartbeat()
 end)
@@ -310,26 +369,26 @@ end)
 -- Mirror housekeeping (ADR 0009). Wipe on join: every peer — including the
 -- joiner, who starts empty — then derives identical cache content from
 -- identical events, which is what lockstep requires of local caches.
-script.on_event(defines.events.on_player_joined_game, function()
+bus.on(defines.events.on_player_joined_game, function()
     mirror.wipe()
     collapse.wipe_cache()
 end)
-script.on_event(defines.events.on_surface_deleted, function(event)
+bus.on(defines.events.on_surface_deleted, function(event)
     mirror.drop_surface(event.surface_index)
     collapse.drop_surface_cache(event.surface_index)
 end)
-script.on_event(defines.events.on_surface_cleared, function(event)
+bus.on(defines.events.on_surface_cleared, function(event)
     mirror.drop_surface(event.surface_index)
     collapse.drop_surface_cache(event.surface_index)
 end)
 -- Two-strike chunk eviction keeps RAM bounded to active areas.
-script.on_nth_tick(1800, function()
+bus.nth(1800, function()
     mirror.sweep()
 end)
 
 -- Support Struts completing widens every wall's reach instantly: re-judge
 -- the cells currently wearing warning markers so stale warnings clear.
-script.on_event(defines.events.on_research_finished, function(event)
+bus.on(defines.events.on_research_finished, function(event)
     if not event.research.name:find("diggy-support-reach", 1, true) then return end
     -- Every wall's cached contribution just changed: start over.
     collapse.wipe_cache()
@@ -398,21 +457,21 @@ end)
 
 -- Pop-text animation and pending-collapse countdowns: per tick, but a
 -- single table check each when nothing is animating.
-script.on_event(defines.events.on_tick, function(event)
+bus.tick(function(event)
     pop_text.tick(event.tick)
     collapse.tick()
     sim.step()
 end)
 
-script.on_event(defines.events.on_chunk_generated, world.on_chunk_generated)
-script.on_event(defines.events.on_chunk_charted, world.on_chunk_charted)
+bus.on(defines.events.on_chunk_generated, world.on_chunk_generated)
+bus.on(defines.events.on_chunk_charted, world.on_chunk_charted)
 
-script.on_event(defines.events.on_player_created, function(event)
+bus.on(defines.events.on_player_created, function(event)
     charting.on_player_created(event)
     install_guard.on_player_created(event)
 end)
 
-script.on_event(defines.events.on_runtime_mod_setting_changed, function(event)
+bus.on(defines.events.on_runtime_mod_setting_changed, function(event)
     if event.setting == "diggy-enemy-expansion" then
         dig_spawner.apply_expansion_setting()
     elseif event.setting == "diggy-wall-support"
@@ -427,3 +486,40 @@ script.on_event(defines.events.on_runtime_mod_setting_changed, function(event)
         refresh_warned_cells()
     end
 end)
+
+-- Opening a derelict ship's chest reads its star chart (see caverns.lua).
+bus.on(defines.events.on_gui_opened, function(event)
+    local e = event.entity
+    if not (e and e.valid and e.unit_number and storage.derelict_charts) then return end
+    local tech_name = storage.derelict_charts[e.unit_number]
+    if not tech_name then return end
+    storage.derelict_charts[e.unit_number] = nil
+    local player = game.get_player(event.player_index)
+    local tech = player.force.technologies[tech_name]
+    if tech and not tech.researched then
+        tech.researched = true
+        player.force.print({ "diggy.star-chart-recovered", "[technology=" .. tech_name .. "]" })
+        log("derelict chart: " .. tech_name .. " researched for " .. player.force.name)
+    end
+end)
+
+-- A rocket launch shakes the cave: cells near breaking within 20 tiles of
+-- the silo give way.
+bus.on(defines.events.on_rocket_launch_ordered, function(event)
+    local silo = event.rocket_silo
+    if not (silo and silo.valid) then return end
+    local surface, pos = silo.surface, silo.position
+    local fell = collapse.force_area(surface, pos.x, pos.y, 20, 3.3)
+    rendering.draw_circle { surface = surface, target = pos, radius = 20, width = 4, color = { r = 1, g = 0.6, b = 0.2, a = 0.9 }, time_to_live = 120 }
+    log("launch tremor: " .. fell .. " rubble")
+end)
+
+-- Ice pillars melt near heat, and nests frozen in ice wake (scripts/ice.lua).
+bus.nth(40, function(event)
+    ice.on_nth_tick(event)
+end)
+bus.nth(6, regrowth.on_nth_tick)
+
+-- Feature modules (each registers itself on the bus).
+require("scripts.v2.modules")(bus)
+bus.commit()

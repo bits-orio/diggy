@@ -7,6 +7,10 @@ local hash = require("scripts.lib.hash")
 local mirror = require("scripts.lib.mirror")
 local ore_veins = require("scripts.ore_veins")
 local collapse = require("scripts.collapse")
+local planets = require("scripts.planets")
+local pools = require("scripts.lib.pools")
+local lava2 = require("scripts.v2.lava2")
+local regrowth = require("scripts.regrowth")
 
 local world = {}
 
@@ -21,8 +25,14 @@ local STARTER_ORES = { "iron-ore", "copper-ore", "coal", "stone" }
 
 local DIRS4 = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
 
-local function floor_tile(seed, x, y)
+local function floor_tile(seed, x, y, surface)
+    if surface then return planets.floor(surface, seed, x, y) end
     return "dirt-" .. hash.range(seed, x, y, S_FLOOR, 1, 7)
+end
+
+local function pool_tile(surface, x, y)
+    local t = planets.theme(surface, x, y)
+    return t and t.pool or "water"
 end
 
 local function is_water_spot(seed, x, y)
@@ -72,7 +82,7 @@ local function flood_water(surface, seed, x, y)
             seen[key] = true
             if is_water_spot(seed, t[1], t[2]) and (first or is_void(surface, t[1], t[2])) then
                 first = false
-                tiles[#tiles + 1] = { name = "water", position = { t[1], t[2] } }
+                tiles[#tiles + 1] = { name = pool_tile(surface, t[1], t[2]), position = { t[1], t[2] } }
                 min_x, min_y = math.min(min_x, t[1]), math.min(min_y, t[2])
                 max_x, max_y = math.max(max_x, t[1]), math.max(max_y, t[2])
                 for _, d in pairs(DIRS4) do
@@ -84,6 +94,8 @@ local function flood_water(surface, seed, x, y)
     end
     surface.set_tiles(tiles, true, false)
     mirror.set_tiles(surface, tiles)
+    -- A breached lava pocket spills (warned, slow, capped).
+    if pool_tile(surface, x, y) == "lava" then lava2.on_pool(surface, tiles) end
     -- Rescue anyone the new shoreline clipped.
     for _, character in pairs(surface.find_entities_filtered {
         type = "character",
@@ -93,6 +105,8 @@ local function flood_water(surface, seed, x, y)
         if dry then character.teleport(dry) end
     end
     -- Lakes hold fish: roughly one per seven water tiles, seed-keyed.
+    local theme = planets.theme(surface, x, y)
+    if theme and not theme.fish then return end
     for _, t in pairs(tiles) do
         local tx, ty = t.position[1], t.position[2]
         if hash.roll(seed, tx, ty, S_FISH) < 0.15 then
@@ -108,10 +122,15 @@ local function make_wall(surface, seed, x, y)
         flood_water(surface, seed, x, y)
         return
     end
-    local floor = floor_tile(seed, x, y)
+    local floor = floor_tile(seed, x, y, surface)
+    local theme = planets.theme(surface, x, y) or planets.THEMES.nauvis
+    -- Egg seams show as red infected ground under the rock.
+    if theme.seams and x * x + y * y > 1600 and Simplex.d2(x / 7, y / 7, seed + 7100) > 0.72 then
+        floor = "lowland-red-infection"
+    end
     surface.set_tiles({ { name = floor, position = { x, y } } })
-    local tree = Simplex.d2(x * TREES.scale, y * TREES.scale, seed + TREES.seed) > TREES.threshold
-    local name = tree and "diggy-tree" or "diggy-rock"
+    local tree = theme.trees and Simplex.d2(x * TREES.scale, y * TREES.scale, seed + TREES.seed) > TREES.threshold
+    local name = tree and "diggy-tree" or theme.wall
     surface.create_entity { name = name, position = { x + 0.5, y + 0.5 }, force = "neutral" }
     mirror.set_floor(surface, x, y, floor)
     mirror.set_rock(surface, { x = x, y = y }, true)
@@ -126,7 +145,7 @@ end
 function world.carve_tile(surface, x, y, force, skip_vein)
     ensure_chunk(surface, x, y)
     for _, entity in pairs(surface.find_entities_filtered {
-        name = { "diggy-rock", "diggy-tree" },
+        name = planets.wall_names(),
         area = { { x + 0.05, y + 0.05 }, { x + 0.95, y + 0.95 } },
     }) do
         entity.destroy() -- no event fires for destroy(): tell the mirror
@@ -139,7 +158,7 @@ function world.carve_tile(surface, x, y, force, skip_vein)
         flood_water(surface, seed, x, y)
         return false
     end
-    local floor = floor_tile(seed, x, y)
+    local floor = floor_tile(seed, x, y, surface)
     surface.set_tiles({ { name = floor, position = { x, y } } })
     mirror.set_floor(surface, x, y, floor)
     if not skip_vein then
@@ -171,8 +190,39 @@ function world.advance_frontier(surface, tiles)
     end
 end
 
+-- Nearest pool spot to (x0, y0) within radius (tests and filming).
+function world.find_pool(surface, x0, y0, radius)
+    local seed = surface.map_gen_settings.seed
+    local best, bd
+    for x = x0 - radius, x0 + radius do
+        for y = y0 - radius, y0 + radius do
+            if is_water_spot(seed, x, y) then
+                local d = (x - x0) ^ 2 + (y - y0) ^ 2
+                if not bd or d < bd then best, bd = { x, y }, d end
+            end
+        end
+    end
+    return best
+end
+
+-- Digging an egg-seam tile can hatch a brood (seed-keyed).
+local S_SEAM = 56
+function world.crack_seam(surface, x, y)
+    local tile = surface.get_tile(x, y)
+    if not (tile.valid and tile.name == "lowland-red-infection") then return end
+    local seed = surface.map_gen_settings.seed
+    if hash.roll(seed, x, y, S_SEAM) >= 0.3 then return end
+    for i, name in pairs({ "small-wriggler-pentapod", "small-wriggler-pentapod", "small-wriggler-pentapod", "small-strafer-pentapod" }) do
+        local pos = surface.find_non_colliding_position(name, { x + 0.5, y + 0.5 }, 5, 0.5)
+        if pos then surface.create_entity { name = name, position = pos, force = "enemy" } end
+    end
+    surface.create_entity { name = "water-splash", position = { x + 0.5, y + 0.5 } }
+end
+
 function world.on_dig(dig)
     world.advance_frontier(dig.surface, { { math.floor(dig.position.x), math.floor(dig.position.y) } })
+    regrowth.on_dig(dig.surface, math.floor(dig.position.x), math.floor(dig.position.y))
+    world.crack_seam(dig.surface, math.floor(dig.position.x), math.floor(dig.position.y))
 end
 
 -- Chunks generate as void; chunks touching the spawn carve-out get the
@@ -187,7 +237,8 @@ end
 -- ring tile doubled). The other callers already filter by name; this covers
 -- ensure_chunk and any future caller.
 function build_chunk(surface, area)
-    if surface.name ~= "nauvis" then return end
+    if not planets.buildable(surface) then return end
+    local theme = planets.theme(surface)
     local seed = surface.map_gen_settings.seed
     local lt, rb = area.left_top, area.right_bottom
     local carve_sq = CARVE_RADIUS * CARVE_RADIUS
@@ -201,9 +252,9 @@ function build_chunk(surface, area)
                 tiles[#tiles + 1] = { name = "out-of-map", position = { x, y } }
             elseif x >= 5 and x <= 7 and y >= -1 and y <= 1 then
                 -- Starter water hole: a guaranteed 3x3 pool near the origin.
-                tiles[#tiles + 1] = { name = "water", position = { x, y } }
+                tiles[#tiles + 1] = { name = theme.pool, position = { x, y } }
             else
-                tiles[#tiles + 1] = { name = floor_tile(seed, x, y), position = { x, y } }
+                tiles[#tiles + 1] = { name = floor_tile(seed, x, y, surface), position = { x, y } }
                 if d_sq > ring_sq then
                     walls[#walls + 1] = { x, y }
                 elseif hash.roll(seed, x, y, S_STARTER) < 0.12 and d_sq > 4 then
@@ -215,8 +266,8 @@ function build_chunk(surface, area)
 
     surface.set_tiles(tiles)
     for _, w in pairs(walls) do
-        local tree = Simplex.d2(w[1] * TREES.scale, w[2] * TREES.scale, seed + TREES.seed) > TREES.threshold
-        local name = tree and "diggy-tree" or "diggy-rock"
+        local tree = theme.trees and Simplex.d2(w[1] * TREES.scale, w[2] * TREES.scale, seed + TREES.seed) > TREES.threshold
+        local name = tree and "diggy-tree" or theme.wall
         surface.create_entity { name = name, position = { w[1] + 0.5, w[2] + 0.5 }, force = "neutral" }
     end
     -- The homestead comes pre-pillared: a stone-wall lattice across the
@@ -241,13 +292,13 @@ function build_chunk(surface, area)
     end
     for _, o in pairs(ores) do
         surface.create_entity {
-            name = STARTER_ORES[hash.range(seed, o[1], o[2], S_STARTER_ORE, 1, #STARTER_ORES)],
+            name = theme.starter[hash.range(seed, o[1], o[2], S_STARTER_ORE, 1, #theme.starter)],
             position = { o[1] + 0.5, o[2] + 0.5 },
             amount = 160,
         }
     end
     -- The starter pool comes stocked.
-    if lt.x <= 6 and rb.x > 6 and lt.y <= 0 and rb.y > 0 then
+    if theme.fish and lt.x <= 6 and rb.x > 6 and lt.y <= 0 and rb.y > 0 then
         for _, p in pairs({ { 5.5, 0.5 }, { 6.5, -0.5 }, { 7.5, 1.5 } }) do
             surface.create_entity { name = "fish", position = p }
         end
@@ -262,7 +313,7 @@ end
 
 function world.on_chunk_generated(event)
     local surface = event.surface
-    if surface.name ~= "nauvis" then return end
+    if not planets.buildable(surface) then return end
     local key = chunk_key(surface, event.position.x, event.position.y)
     if storage.built_chunks[key] then return end
     storage.built_chunks[key] = true
@@ -274,7 +325,7 @@ end
 -- in the void. Charted means seen: convert on sight.
 function world.on_chunk_charted(event)
     local surface = game.surfaces[event.surface_index]
-    if surface.name ~= "nauvis" then return end
+    if not planets.buildable(surface) then return end
     local key = chunk_key(surface, event.position.x, event.position.y)
     if storage.built_chunks[key] then return end
     storage.built_chunks[key] = true

@@ -11,6 +11,8 @@
 --
 -- Reads go through the world mirror (ADR 0009) — pure Lua, no API calls in
 -- the hot path. Rock-grade cover folds into the same disc pass as the load.
+local planets = require("scripts.planets")
+local pools = require("scripts.lib.pools")
 local hash = require("scripts.lib.hash")
 local mirror = require("scripts.lib.mirror")
 local mts = require("scripts.mts")
@@ -34,7 +36,15 @@ local SUPPORTS = {
     ["nuclear-reactor"] = 6,
 }
 
-collapse.SUPPORT_NAMES = { "diggy-rock", "diggy-tree", "diggy-rubble", "stone-wall", "nuclear-reactor" }
+collapse.SUPPORT_NAMES = planets.wall_names()
+-- every support in scripts/lib/support_table.lua.
+for _, n in pairs(require("scripts.lib.support_table").names) do
+    collapse.SUPPORT_NAMES[#collapse.SUPPORT_NAMES + 1] = n
+    SUPPORTS[n] = SUPPORTS[n] or 5
+end
+for _, n in pairs(collapse.SUPPORT_NAMES) do
+    if n:find("^diggy%-rock%-") then SUPPORTS[n] = 2 end
+end
 local BASE_RADIUS = 4
 local MAX_REACH = 10
 
@@ -228,7 +238,7 @@ function collapse.compute_cell(surface, cx, cy)
         local e = wall_scratch[i]
         local dx, dy = cx - e.x, cy - e.y
         if dx >= -12 and dx <= 12 and dy >= -12 and dy <= 12 then
-            local c = lut_for(reach_for(e.f))[(dx + 12) * 25 + dy + 13]
+            local c = lut_for(math.min(reach_for(e.f) + (e.r or 0), MAX_REACH))[(dx + 12) * 25 + dy + 13]
             if c > 0 then value = value - effective_strength(e, k) * c end
         end
     end
@@ -260,7 +270,8 @@ local function sync_marker(surface, cx, cy, value)
     storage.warn_renders = storage.warn_renders or {}
     local wkey = surface.index .. ":" .. cell_key(cx, cy)
     local marker = storage.warn_renders[wkey]
-    if value > NEAR_THRESHOLD then
+    -- A protected cell (oasis, live cavern, chute sky) never warns.
+    if value > NEAR_THRESHOLD and not collapse.is_protected(surface, cx + 1, cy + 1) then
         if marker then
             local obj = rendering.get_object_by_id(marker)
             if obj then
@@ -339,6 +350,7 @@ function collapse.untelegraph(entry)
 end
 
 local function trigger(surface, cx, cy, player_index, value)
+    if not planets.is_diggy(surface) then return end
     if not settings.global["diggy-collapse-enabled"].value then return end
     if collapse.protection_check and collapse.protection_check(surface, cx, cy) then return end
     for _, p in pairs(storage.pending_collapses) do
@@ -442,7 +454,7 @@ end)
 mirror.on_wall_change(function(surface_index, record, sign)
     local sx = stress_cache[surface_index]
     if not sx then return end
-    local lut = lut_for(reach_for(record.f))
+    local lut = lut_for(math.min(reach_for(record.f) + (record.r or 0), MAX_REACH))
     local amount = sign * effective_strength(record, crowding())
     for cx = (record.x - 12) + ((record.x - 12) % 2), record.x + 12, 2 do
         local col = sx[cx]
@@ -492,6 +504,8 @@ local audit_counter = 0
 -- `radius` tiles against its cached value; recompute on miss; verify any
 -- cached value before it changes a marker or triggers a collapse.
 function collapse.evaluate_around(surface, position, radius, player_index)
+    -- F1: ceilings exist only on Diggy worlds; vanilla planets have sky.
+    if not planets.is_diggy(surface) then return end
     radius = radius or (BASE_RADIUS + 2)
     local si = surface.index
     local renders = storage.warn_renders or {}
@@ -672,6 +686,16 @@ local function log_collapse(surface_index, x, y)
     if #storage.collapse_log > 60 then table.remove(storage.collapse_log, 1) end
 end
 
+local BIG_THREATS = { ["segmented-unit"] = true, ["segment"] = true, ["spider-unit"] = true, ["spider-leg"] = true }
+-- Entity names a collapse never crushes (the rubble rings them).
+-- Feature modules add their names from the main chunk. Every creature of
+-- Alien Wildlife Enemies is spared by its "awe-" prefix (collapse.spared).
+collapse.SPARED_NAMES = {}
+local SPARED_PREFIX = "awe-"
+function collapse.spared(name)
+    return collapse.SPARED_NAMES[name] == true or name:sub(1, #SPARED_PREFIX) == SPARED_PREFIX
+end
+
 -- Fill one cell's tiles with rubble where unsupported; crush what stands.
 local function fill_cell(surface, cellx, celly, density, seed)
     local rocks = 0
@@ -682,7 +706,15 @@ local function fill_cell(surface, cellx, celly, density, seed)
             for _, entity in pairs(surface.find_entities_filtered {
                 area = { { tx + 0.05, ty + 0.05 }, { tx + 0.95, ty + 0.95 } },
             }) do
-                if SUPPORTS[entity.name] then
+                -- F2: crushing one entity can kill others in this list (a
+                -- demolisher's segments die with its head).
+                if not entity.valid then
+                    -- Already gone
+                elseif SUPPORTS[entity.name] then
+                    supported = true
+                elseif BIG_THREATS[entity.type] or collapse.spared(entity.name) then
+                    -- B1: big Space Age threats shrug collapses off; the
+                    -- rubble rings them instead of landing on them.
                     supported = true
                 elseif entity.name == "character-corpse" or entity.type == "resource" then
                     -- buried, not crushed
@@ -692,7 +724,7 @@ local function fill_cell(surface, cellx, celly, density, seed)
             end
             local tile = surface.get_tile(tx, ty)
             if not supported and tile.valid and tile.name ~= "out-of-map"
-                and not tile.name:find("water", 1, true)
+                and not pools.is_pool(tile.name)
                 and (density >= 1 or hash.roll(seed, tx, ty, 80) < density) then
                 surface.create_entity { name = "diggy-rubble", position = { tx + 0.5, ty + 0.5 }, force = "neutral" }
                 mirror.set_rock(surface, { x = tx, y = ty }, true)
@@ -703,9 +735,38 @@ local function fill_cell(surface, cellx, celly, density, seed)
     return rocks
 end
 
+-- Bring cells down on demand. With min_stress, only cells
+-- already above it fall (a tremor finds the weak spots); without, every
+-- open cell in the disc (a seismic charge). Supports and big threats are
+-- spared by fill_cell as in any collapse.
+function collapse.force_area(surface, x, y, radius, min_stress)
+    local seed = surface.map_gen_settings.seed
+    local n = 0
+    for cx = 2 * math.floor((x - radius) * 0.5), x + radius, 2 do
+        for cy = 2 * math.floor((y - radius) * 0.5), y + radius, 2 do
+            local dx, dy = cx + 1 - x, cy + 1 - y
+            if dx * dx + dy * dy <= radius * radius and cell_exists(surface, cx, cy)
+                and not (collapse.protection_check and collapse.protection_check(surface, cx + 1, cy + 1)) then
+                if not min_stress or collapse.compute_cell(surface, cx, cy) > min_stress then
+                    n = n + fill_cell(surface, cx, cy, 0.9, seed)
+                end
+            end
+        end
+    end
+    if n > 0 then
+        surface.create_entity { name = "big-explosion", position = { x, y } }
+        collapse.evaluate_around(surface, { x = x, y = y }, radius + 4)
+    end
+    return n
+end
+
 local function execute(pending)
     local surface = game.surfaces[pending.surface_index]
     if not surface or not surface.valid then return end
+    -- Open sky granted during the countdown (a chute opening) is
+    -- honoured at execution, not only at trigger. Only the sky: cavern
+    -- protection keeps its shipped timing.
+    if collapse.sky_check and collapse.sky_check(surface, pending.x, pending.y) then return end
 
     -- Live re-judgment at execution, against the FULL threshold: a pillar
     -- placed during the 2.5s warning saves its spot. The relaxed test below

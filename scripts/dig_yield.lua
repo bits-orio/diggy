@@ -27,7 +27,7 @@ local function pick_ore(seed, x, y)
 end
 
 function dig_yield.on_player_mined(event)
-    if event.entity.name ~= "diggy-rock" then return end
+    if not event.entity.name:find("^diggy%-rock") then return end
     local p = event.entity.position
     local x, y = math.floor(p.x), math.floor(p.y)
     local seed = event.entity.surface.map_gen_settings.seed
