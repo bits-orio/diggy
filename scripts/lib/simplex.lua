@@ -2,6 +2,7 @@
 -- (GPL-3.0, itself from github.com/thenumbernine/lua-simplexnoise). This is
 -- the same noise the original Diggy scenario used for scattered resources;
 -- seeding by coordinate offset keeps results deterministic per map seed.
+-- lua-simplexnoise: Copyright (c) 2019 Christopher E. Moore, MIT License.
 local Simplex = {}
 
 local grad3 = {

@@ -113,3 +113,12 @@ Tests: `dev/run-tests.sh` (smoke and scenario tests, base and Space Age; `WITH_A
 ## 📄 License
 
 [GNU GPL v3](LICENSE), derived from RedMew's GPL-3.0 Diggy scenario.
+
+## 🙏 Credits
+
+Diggy is built on other people's ideas and work. Thank you to all of them.
+
+- **[RedMew's Diggy](https://github.com/Refactorio/RedMew/tree/develop/map_gen/maps/diggy)**, the scenario by the [RedMew](https://github.com/Refactorio/RedMew) community, is where it all started: a world of solid rock that you dig out by hand, and ceilings that come down when you take too much. This mod is a from-scratch reimagining of it, licensed GPL-3.0 like the original.
+- **Simplex noise.** [scripts/lib/simplex.lua](scripts/lib/simplex.lua) is ported from RedMew's `map_gen/shared/simplex_noise.lua`, which comes from [lua-simplexnoise](https://github.com/thenumbernine/lua-simplexnoise) by Christopher E. Moore (thenumbernine), MIT License. Diggy uses it for ore veins and planet regions.
+- **Caverns** come from [Warp Drive Machine](https://mods.factorio.com/mod/Warp-Drive-Machine) by [MFerrari](https://mods.factorio.com/user/MFerrari). Its cave loop, where a dig can break into a tunnel that winds outward and may end in a room, gave Diggy the idea. Diggy's caverns are written from scratch and contain none of its code.
+- **The demolisher's chamber.** A demolisher that you dig up first breaks open a round chamber around itself, an idea from [The Cave](https://mods.factorio.com/mod/the-cave) by [behroozzx](https://mods.factorio.com/user/behroozzx). Only the idea came across; Diggy contains none of The Cave's code.
