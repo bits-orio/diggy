@@ -1,11 +1,13 @@
 {
   "mod": "diggy",
   "title": "Diggy",
-  "summary": "The whole world is solid rock. Dig your factory out by hand, prop up the ceilings you carve, and watch an underground cave-in collapse the roof onto whoever mined one pillar too many. Ore, tunnels and buried treasure surface only as you dig deeper. A standalone reimagining of RedMew's Diggy scenario.",
+  "summary": "The whole world is solid rock. Dig your factory out by hand, prop up the ceilings you carve, and watch an underground cave-in collapse the roof onto whoever mined one pillar too many. Ore, tunnels and buried treasure surface only as you dig deeper. With Space Age, the planets become regions of the same cave. A standalone reimagining of RedMew's Diggy scenario.",
   "category": "content",
   "tags": [
     "environment",
-    "mining"
+    "mining",
+    "planets",
+    "enemies"
   ],
   "license": "default_gnugplv3",
   "homepage": "https://discord.gg/tWz4FT74pH",

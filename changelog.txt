@@ -1,4 +1,30 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.4.0
+Date: 2026-12-17
+  Major Features:
+    - Space Age planets on one map. On a new Nauvis map, the ground beyond a Nauvis core of about 70 tiles belongs to the planets: Fulgora to the east, Gleba to the south, Vulcanus to the west, Aquilo to the north. The borders wander, and floors and rock interleave where two regions meet. Each region has its own rock, floor, liquid, ore and sound. Needs Space Age and a new map.
+    - Planets as caves. With Space Age, Vulcanus, Fulgora, Gleba and Aquilo are Diggy caves too, each in its own planet style. The startup setting "Space Age planets as caves" turns this off.
+    - The rocket chute. A rocket silo can only be placed inside a rocket chute, a 19x19 structure that cuts the cave ceiling open round a 13x13 silo opening and braces it with rock anchors. It is animated, comes with its own research (a prerequisite of the rocket silo) and recipe, and passes items and beacon effects through to the silo. A launch shakes the cave: ceilings near breaking within 20 tiles of the silo give way.
+    - Noise draws attacks. Mining, drills, furnaces, assemblers and the like make noise, summed per area. When an area stays loud for long enough, an attack comes out of the rock at the loudest machine. Efficiency modules make a machine quieter, speed modules louder, and three Acoustic dampening researches take 20% off each. A small meter in the top left of the screen shows the noise where you stand.
+    - Planet wall tiers. Five walls past stone, each unlocked by its planet's science pack and made from that planet's materials plus one wall of the tier below: tungsten (Vulcanus), superconducting holmium (Fulgora), carbon-fibre (Gleba), cryo-lithium (Aquilo) and promethium lattice. They hold the ceiling 2.5, 3.5, 5, 8.5 and 13.5 times as well as a stone wall, with more reach.
+    - Optional creatures. With the new mod Alien Wildlife Enemies installed, the planet regions are home to its creatures: a small wave enemy, a flyer and a boss for each of Vulcanus, Gleba, Fulgora and Aquilo. They come out of the rock when the noise brings them and are never hurt by rock or collapses, and they leave your walls and pillars alone. Without it, biters answer the noise everywhere, and the game suggests the mod once per save.
+  Features:
+    - Fulgora skylights. Fulgora's ceiling has hidden holes. When the floor under one is dug open, daylight falls through it in a bright patch with a slanted shaft of light. Storms still come, but lightning strikes only inside those patches, so rods and collectors only work there. Fulgora has no lightning anywhere else.
+    - Lava spills. Breaching a lava pocket on Vulcanus cracks the floor and rumbles for three seconds, then lava creeps over open floor one ring every half second, and stops after 8 to 12 tiles. Walls, supports and rock stop it. An offshore pump drains it and the floor and ore come back; left alone it cools after ten minutes into floor with half its ore.
+    - Oases. Sanctuary rooms are now oases blessed by the ancients: a large hall (radius 18 to 44 tiles, bigger the deeper it is) of ancient flagstones whose ceiling never falls, with a pool you can pump from, monoliths and broken columns, and a golden reliquary chest. From the second tier on, guards (spawners and worms) wait in pockets of rock around it.
+    - Planet details: Vulcanus rock waking a demolisher in a chamber it breaks open, red egg seams on Gleba that can hatch a brood, bare dug floor on Gleba growing back into rock unless it is paved or lit, nests frozen in ice on Aquilo that wake when heat reaches them, scrap on Fulgora, tungsten, calcite and coal on Vulcanus, and each planet's research-trigger rocks and plants hidden in its rock.
+    - Derelict ship rooms: opening the chest of a ship sealed in rock researches a planet discovery (Vulcanus).
+    - Each planet region has its own ambient sound.
+    - A startup setting, "Space Age planets as caves" (default on).
+  Changes:
+    - Existing maps keep their world. A map from 0.3.1 or earlier gets no planet regions on Nauvis, planets you had already visited stay vanilla, and ground that does not exist yet follows the rules it was made under. A planet you first visit after updating is a cave. If you had researched the rocket silo, the rocket chute research comes with it. The game says so once after the update.
+    - Collapses only happen on Diggy worlds. A vanilla planet surface has sky and no ceiling.
+    - Demolishers, pentapod giants and other big Space Age creatures are not crushed by collapses, and the rubble rings them instead.
+    - The setting descriptions for "Announce collapses to other teams" and "Dig spawn pack size multiplier" are written out.
+  Info:
+    - Planet caves change how Vulcanus, Fulgora, Gleba and Aquilo generate (flat, empty ground that Diggy turns into rock). On an existing save where you have already explored a planet, turn the startup setting "Space Age planets as caves" off, or new ground on that planet comes out empty.
+    - Without Space Age nothing changes: no regions, no planet content.
+---------------------------------------------------------------------------------------------------
 Version: 0.3.1
 Date: 2026-11-18
   Changes:
