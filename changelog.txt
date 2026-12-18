@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.4.1
+Date: 2026-12-18
+  Changes:
+    - On a new map the planet regions start 400 to 500 tiles from spawn instead of about 70, so there is room for a real Nauvis base first. Maps started with 0.4.0 keep the layout they have.
+---------------------------------------------------------------------------------------------------
 Version: 0.4.0
 Date: 2026-12-17
   Major Features:
