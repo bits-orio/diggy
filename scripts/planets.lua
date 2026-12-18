@@ -86,22 +86,47 @@ function planets.base(surface)
     return n:match("^team%-%d+%-(.+)$") or n:match("^mts%-(.+)%-%d+$") or n
 end
 
--- Planet regions: on a new Nauvis map the ground beyond a Nauvis core of
--- about 72 tiles takes the theme of a planet, in four organic quadrants:
--- east Fulgora, south Gleba, west Vulcanus, north Aquilo. The borders wander:
--- the position is domain-warped and the angle bent by two octaves of noise,
--- and a per-tile jitter frays the seam a few tiles wide so floors and rocks
--- interleave where two regions meet.
+-- Planet regions: on a new Nauvis map the ground beyond a Nauvis core takes
+-- the theme of a planet, in four organic quadrants: east Fulgora, south
+-- Gleba, west Vulcanus, north Aquilo. The borders wander: the position is
+-- domain-warped and the angle bent by two octaves of noise, and a per-tile
+-- jitter frays the seam a few tiles wide so floors and rocks interleave where
+-- two regions meet.
+--
+-- The core is a noisy circle: radius mean + wobble * noise (+-1 jitter). A
+-- save keeps the layout it started with (storage.region_layout): maps made
+-- with Diggy 0.4.0 have the small core (57 to 87 tiles), newer maps the big
+-- one (about 409 to 511 tiles), so no save ever gets a ring of new ground
+-- that contradicts the chunks it already has.
 local Simplex = require("scripts.lib.simplex")
 local S_JITTER = 151
 local HALF_PI = math.pi / 2
 local QUADS = { "fulgora", "gleba", "vulcanus", "aquilo" } -- from east, clockwise on screen
+local LAYOUTS = {
+    { mean = 72, wobble = 14, scale = 70 },   -- 1: Diggy 0.4.0 maps
+    { mean = 460, wobble = 50, scale = 250 }, -- 2: newer maps
+}
+planets.LAYOUT = #LAYOUTS -- what a new map gets
+
+local function layout()
+    return LAYOUTS[storage.region_layout or planets.LAYOUT]
+end
+
+-- The nearest and furthest the core edge can be from spawn on this save.
+function planets.core_min() local l = layout(); return l.mean - l.wobble - 1 end
+function planets.core_max() local l = layout(); return l.mean + l.wobble + 1 end
+-- How much further out the planet ground starts than on a 0.4.0 map (whose
+-- core edge reaches at most 87 tiles). Demo scenes and test worlds were tuned
+-- on 0.4.0 maps and add this to their distances.
+function planets.core_shift() return planets.core_max() - 87 end
+
 function planets.region_at(x, y, seed)
     local s = (seed or 0) % 65536
     local wx = x + 30 * Simplex.d2(x / 95, y / 95, s + 11)
     local wy = y + 30 * Simplex.d2(x / 95, y / 95, s + 12)
     local jitter = hash.roll(s, x, y, S_JITTER) - 0.5
-    local core = 72 + 14 * Simplex.d2(x / 70, y / 70, s + 13) + 2 * jitter
+    local l = layout()
+    local core = l.mean + l.wobble * Simplex.d2(x / l.scale, y / l.scale, s + 13) + 2 * jitter
     if x * x + y * y < core * core then return nil end
     local a = math.atan2(wy, wx) + 0.5 * Simplex.d2(x / 130, y / 130, s + 14)
         + 0.16 * Simplex.d2(x / 37, y / 37, s + 15) + 0.05 * jitter
@@ -163,6 +188,7 @@ end
 -- it left alone.
 function planets.start_save(existing)
     storage.regions = not existing
+    storage.region_layout = planets.LAYOUT
     storage.vanilla_surfaces = {}
     local kept = {}
     if not existing then return kept end

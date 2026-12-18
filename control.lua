@@ -88,6 +88,9 @@ end)
 -- the new rules. Players who had researched the rocket silo get the rocket
 -- chute research with it, so the silo they can build stays buildable.
 local function adopt_old_save()
+    -- A map made with Diggy 0.4.0 keeps its small Nauvis core: its chunks
+    -- near spawn already hold planet ground.
+    if storage.regions ~= nil and storage.region_layout == nil then storage.region_layout = 1 end
     if storage.regions ~= nil then return end
     local kept = planets.start_save(true)
     for _, force in pairs(game.forces) do

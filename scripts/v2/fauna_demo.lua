@@ -47,7 +47,8 @@ local function spot(surface, s)
     local seed = surface.map_gen_settings.seed % 65536
     for _, f in pairs(s.angles) do
         local a = f * math.pi
-        for d = s.d[1], s.d[2], s.d[3] do
+        local shift = planets.core_shift() -- the distances were tuned on a 0.4.0 map
+        for d = s.d[1] + shift, s.d[2] + shift, s.d[3] do
             local x, y = math.floor(math.cos(a) * d), math.floor(math.sin(a) * d)
             local ok = true
             for _, o in pairs({ { 0, 0 }, { s.room[1], 0 }, { -s.room[1], 0 }, { 0, s.room[2] }, { 0, -s.room[2] } }) do

@@ -17,7 +17,7 @@ Diggy builds its world as you dig, so a new map gives you all of it: the planet 
 2. You spawn in a small cleared cave. Mine the black wall around it to open more ground.
 3. Leave pillars of rock standing as you widen a room, or brace the ceiling with stone walls and stone or concrete flooring.
 4. Turn on ALT view. Ceiling strain is drawn right on the tiles.
-5. Dig deeper. Ore gets richer, caverns get stranger, and the things you unearth get meaner. With Space Age, past about 70 tiles the rock changes to a planet's.
+5. Dig deeper. Ore gets richer, caverns get stranger, and the things you unearth get meaner. With Space Age, past about 400 to 500 tiles the rock changes to a planet's.
 
 Difficulty is host-tunable from mod settings and most of it applies mid-game: wall strength, support reach, cavern countdown, threat and treasure rates, and whether collapses bury your buildings.
 
@@ -37,7 +37,7 @@ Difficulty is host-tunable from mod settings and most of it applies mid-game: wa
 
 ### Space Age
 
-- **The planets on one map.** Beyond a Nauvis core of about 70 tiles, a new map turns into Fulgora (east), Gleba (south), Vulcanus (west) and Aquilo (north), with wandering borders, each with its own rock, floor, ore, liquid and sound. Visiting the planets themselves gives caves in the same style.
+- **The planets on one map.** Beyond a Nauvis core that reaches 400 to 500 tiles from spawn, a new map turns into Fulgora (east), Gleba (south), Vulcanus (west) and Aquilo (north), with wandering borders, each with its own rock, floor, ore, liquid and sound. Visiting the planets themselves gives caves in the same style.
 - **The rocket chute.** A rocket silo can only stand inside a rocket chute: an animated 19x19 structure that opens the ceiling and braces it. It has its own research before the silo, and a launch shakes the cave.
 - **Noise draws attacks.** Drills, furnaces and assemblers make noise. A loud area draws an attack out of the rock, aimed at the loudest machine. Efficiency modules and the Acoustic dampening research make you quieter.
 - **Planet hazards and walls.** Lava spills slowly after a warning and can be cleaned up. Fulgora's lightning strikes only through skylights in the ceiling. Oases hold their ceilings forever. Five wall tiers, one per planet science, hold the ceiling better than stone.

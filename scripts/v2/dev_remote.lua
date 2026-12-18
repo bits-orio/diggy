@@ -32,7 +32,11 @@ function M.register()
         end,
         -- What the save decided about planet regions (see planets.start_save).
         planet_state = function()
-            return { regions = storage.regions, vanilla = storage.vanilla_surfaces }
+            return { regions = storage.regions, layout = storage.region_layout, vanilla = storage.vanilla_surfaces }
+        end,
+        -- Where the Nauvis core ends on this save (see planets.region_at).
+        core = function()
+            return { min = planets.core_min(), max = planets.core_max(), shift = planets.core_shift() }
         end,
         theme_wall = function(surface_index, x, y)
             local t = planets.theme(game.surfaces[surface_index], x, y)

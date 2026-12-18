@@ -41,7 +41,7 @@ Join the Discord: https://discord.gg/tWz4FT74pH
 - 🏗️ **Support struts.** Six tiers that extend the reach of *every* wall and reactor the instant a tier completes, so pillars can stand further apart.
 
 ### 🪐 Space Age *(optional)*
-- **One surface, four planets.** On a new map the ground beyond a Nauvis core of about 70 tiles is Fulgora (east), Gleba (south), Vulcanus (west) and Aquilo (north). Borders wander and fray, and each region has its own rock, floor, liquid, ore, finds and sound.
+- **One surface, four planets.** On a new map the ground beyond a Nauvis core that reaches 400 to 500 tiles from spawn is Fulgora (east), Gleba (south), Vulcanus (west) and Aquilo (north). Borders wander and fray, and each region has its own rock, floor, liquid, ore, finds and sound.
 - **Planet caves.** Vulcanus, Fulgora, Gleba and Aquilo are Diggy worlds when you visit them. Startup setting "Space Age planets as caves" turns this off.
 - **Rocket chute.** A rocket silo can only be placed inside a rocket chute: a 19x19 animated structure that cuts the ceiling open round a 13x13 opening, braced by rock anchors. Its research is a prerequisite of the rocket silo. It passes items and beacon effects to the silo, and a launch shakes the cave.
 - **Noise.** Machines and digging make noise per 48x48 zone. A zone that stays loud draws an attack out of the rock at the loudest machine. Efficiency modules lower it, speed modules raise it, three Acoustic dampening researches take 20% each. A small meter shows the noise where you stand.

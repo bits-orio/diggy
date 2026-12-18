@@ -26,7 +26,7 @@ end
 local function border_on_ray(surface, a, from_region, to_region)
     local seed = surface.map_gen_settings.seed % 65536
     local last
-    for d = 60, 260 do
+    for d = planets.core_min() - 10, planets.core_max() + 175 do
         local x, y = math.cos(a) * d, math.sin(a) * d
         local r = planets.region_at(x, y, seed)
         if last == from_region and r == to_region then return { x = x, y = y } end
@@ -41,14 +41,16 @@ function demos.regions(player, variant)
         ["fulgora-gleba"] = { "fulgora", "gleba" }, ["gleba-vulcanus"] = { "gleba", "vulcanus" } }
     local pr = pairs_[variant or "vulcanus-aquilo"] or pairs_["vulcanus-aquilo"]
     local seed = surface.map_gen_settings.seed % 65536
-    -- walk a circle of radius 120 and find where pr[1] turns into pr[2]
+    -- walk a circle just outside the Nauvis core and find where pr[1] turns into pr[2]
+    local R = 120 + planets.core_shift()
+    local n = math.floor(6 * R)
     local spot
-    for k = 0, 719 do
-        local a1, a2 = k / 720 * 2 * math.pi, (k + 1) / 720 * 2 * math.pi
-        local r1 = planets.region_at(math.cos(a1) * 120, math.sin(a1) * 120, seed)
-        local r2 = planets.region_at(math.cos(a2) * 120, math.sin(a2) * 120, seed)
+    for k = 0, n - 1 do
+        local a1, a2 = k / n * 2 * math.pi, (k + 1) / n * 2 * math.pi
+        local r1 = planets.region_at(math.cos(a1) * R, math.sin(a1) * R, seed)
+        local r2 = planets.region_at(math.cos(a2) * R, math.sin(a2) * R, seed)
         if (r1 == pr[1] and r2 == pr[2]) or (r1 == pr[2] and r2 == pr[1]) then
-            spot = { x = math.floor(math.cos(a1) * 120), y = math.floor(math.sin(a1) * 120) }
+            spot = { x = math.floor(math.cos(a1) * R), y = math.floor(math.sin(a1) * R) }
             break
         end
     end
@@ -62,7 +64,7 @@ end
 -- Fulgora skylight: a pocket around a hidden hole, a storm, lightning rods.
 function demos.skylights(player, variant)
     local surface = surface1()
-    local s = remote.call("diggy-v2", "skylight_spot_near", surface.index, 140, 0)
+    local s = remote.call("diggy-v2", "skylight_spot_near", surface.index, 140 + planets.core_shift(), 0)
     if not s then return nil end
     devtools.open_blob(surface, s.x, s.y, 13)
     clear_enemies(surface, s, 60)
@@ -99,7 +101,7 @@ end
 -- hidden pocket; variant "setup" stops before the breach.
 function demos.lava(player, variant)
     local surface = surface1()
-    local c = border_on_ray(surface, math.pi, nil, "vulcanus") or { x = -100, y = 0 }
+    local c = border_on_ray(surface, math.pi, nil, "vulcanus") or { x = -100 - planets.core_shift(), y = 0 }
     c = { x = math.floor(c.x) - 24, y = math.floor(c.y) }
     storage.lava_suppress = true -- natural pockets the carve uncovers stay put
     devtools.open_blob(surface, c.x, c.y, 14)
@@ -219,7 +221,7 @@ end
 -- A ring tunnel at radius R through all four regions, for a flyover.
 function demos.ring(player, radius, width)
     local surface = surface1()
-    local R = radius or 110
+    local R = radius or 110 + planets.core_shift()
     local pts = {}
     local n = 96
     for k = 0, n do
@@ -241,7 +243,7 @@ end
 
 -- Fly the camera around the ring (cutscene controller), from the south.
 function demos.flyover(player, radius, seconds)
-    local R = radius or 110
+    local R = radius or 110 + planets.core_shift()
     local wps = {}
     local n = 16
     local per = math.floor((seconds or 48) * 60 / n)
@@ -263,9 +265,10 @@ function demos.perf(player)
     local wall = prototypes.entity["diggy-wall-cryo"] and "diggy-wall-cryo" or "stone-wall"
     storage.lava_suppress = true
     local spots = { { -40, 40 } }
+    local R = 115 + planets.core_shift()
     for k = 0, 3 do
         local a = k * math.pi / 2
-        spots[#spots + 1] = { math.floor(math.cos(a) * 115), math.floor(math.sin(a) * 115) }
+        spots[#spots + 1] = { math.floor(math.cos(a) * R), math.floor(math.sin(a) * R) }
     end
     local out = { machines = 0, walls = 0, halls = {} }
     for i, s in pairs(spots) do

@@ -32,8 +32,19 @@ script.on_event(defines.events.on_tick, function(e)
         if DEV then
             local st = remote.call("diggy-dev", "planet_state")
             check("a new map has planet regions", st.regions == true, serpent.line(st))
+            local core = remote.call("diggy-dev", "core")
+            check("a new map has the big Nauvis core", st.layout == 2 and core.min >= 400, serpent.line(core))
+            if SPACE_AGE then
+                local inside = {}
+                for _, p in pairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 0.7, 0.7 }, { -0.7, -0.7 } }) do
+                    local w = remote.call("diggy-dev", "theme_wall", 1, p[1] * (core.min - 2), p[2] * (core.min - 2))
+                    if w ~= "diggy-rock" then inside[#inside + 1] = tostring(w) end
+                end
+                check("only Nauvis inside the core", #inside == 0, table.concat(inside, ", "))
+            end
             local walls, n = {}, 0
-            for _, p in pairs({ { 250, 0 }, { -250, 0 }, { 0, 250 }, { 0, -250 } }) do
+            local far = 250 + core.shift
+            for _, p in pairs({ { far, 0 }, { -far, 0 }, { 0, far }, { 0, -far } }) do
                 local w = remote.call("diggy-dev", "theme_wall", 1, p[1], p[2])
                 if w and not walls[w] then walls[w] = true; n = n + 1 end
             end
