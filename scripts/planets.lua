@@ -13,12 +13,6 @@ planets.THEMES = {
         floor = { "dirt-1", "dirt-2", "dirt-3", "dirt-4", "dirt-5", "dirt-6", "dirt-7" },
         starter = { "iron-ore", "copper-ore", "coal", "stone" },
     },
-    -- W5: Subterra plays like classic Diggy Nauvis, on its own planet.
-    ["diggy-subterra"] = {
-        wall = "diggy-rock", trees = true, pool = "water", fish = true,
-        floor = { "dirt-1", "dirt-2", "dirt-3", "dirt-4", "dirt-5", "dirt-6", "dirt-7" },
-        starter = { "iron-ore", "copper-ore", "coal", "stone" },
-    },
     vulcanus = {
         wall = "diggy-rock-vulcanus", pool = "lava",
         floor = { "volcanic-ash-flats", "volcanic-ash-light", "volcanic-cracks", "volcanic-smooth-stone", "volcanic-folds-flat", "volcanic-ash-dark" },
@@ -135,7 +129,7 @@ function planets.vanilla_surface(surface)
     return v ~= nil and v[surface.index] == true
 end
 
-local NAUVIS_LIKE = { nauvis = true, ["diggy-subterra"] = true }
+local NAUVIS_LIKE = { nauvis = true }
 local PLANET_CAVES = settings.startup["diggy-planet-caves"].value
 
 function planets.theme(surface, x, y)

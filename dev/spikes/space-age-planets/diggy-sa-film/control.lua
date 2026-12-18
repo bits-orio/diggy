@@ -58,7 +58,7 @@ end
 
 local SCENES = {}
 
-for _, planet in pairs({ "vulcanus", "fulgora", "gleba", "aquilo", "diggy-subterra" }) do
+for _, planet in pairs({ "vulcanus", "fulgora", "gleba", "aquilo" }) do
     SCENES["real_spawn_" .. planet] = {
         still = function()
             local s = goto_planet(planet)

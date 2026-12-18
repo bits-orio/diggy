@@ -85,32 +85,6 @@ data:extend({ {
     picture = { filename = "__diggy__/graphics/tungsten-strut.png", width = 102, height = 333, scale = 0.5, shift = { 0, -1.414 } },
 } })
 
--- Subterra, Diggy as its own planet next to Nauvis. Nauvis's map
--- gen (as Diggy already reshaped it: flat, empty), its own seed offset.
-if PLANET_CAVES then
-    local nauvis = data.raw.planet["nauvis"]
-    local subterra = table.deepcopy(nauvis)
-    subterra.name = "diggy-subterra"
-    subterra.order = "a[nauvis]-b[subterra]"
-    subterra.distance = 22
-    subterra.orientation = 0.31
-    subterra.magnitude = 0.8
-    subterra.map_seed_offset = 4242
-    subterra.icons = { { icon = nauvis.icon, icon_size = 64, tint = { r = 0.55, g = 0.42, b = 0.32 } } }
-    subterra.icon = nil
-    subterra.starmap_icons = { { icon = nauvis.starmap_icon, icon_size = nauvis.starmap_icon_size or 512, tint = { r = 0.6, g = 0.45, b = 0.33 } } }
-    subterra.starmap_icon = nil
-    data:extend({
-        subterra,
-        {
-            type = "space-connection", name = "nauvis-diggy-subterra", subgroup = "planet-connections",
-            from = "nauvis", to = "diggy-subterra", order = "a", length = 8000,
-            icon = "__base__/graphics/icons/nauvis.png", icon_size = 64,
-            asteroid_spawn_definitions = data.raw["space-connection"]["nauvis-vulcanus"].asteroid_spawn_definitions,
-        },
-    })
-end
-
 -- Seismic charge; when it dies the ceiling comes down around
 -- it (control.lua). Sprite: Blender render.
 data:extend({ {
