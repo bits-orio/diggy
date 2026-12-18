@@ -17,7 +17,7 @@
 --   oasis.build(surface, cx, cy, radius, seed)   called by caverns for sanctuaries
 --   oasis.carve(world, surface, cx, cy, radius, force)   bulk carve of the hall
 --   oasis.tier(cx, cy), oasis.radius(seed, cx, cy), oasis.fits(...), oasis.guard_plan(...)
--- Filming scenes live in the dev mod (dev/mods/diggy-dev).
+-- Filming scenes live in oasis_demo.lua.
 local hash = require("scripts.lib.hash")
 local mirror = require("scripts.lib.mirror")
 local planets = require("scripts.planets")
@@ -439,6 +439,8 @@ function oasis.register(bus)
     bus.tick(ore_step, "oasis-ore")
     bus.tick(function() oasis.caverns.guard_step() end, "oasis-guards")
     bus.nth(53, ambience)
+    oasis.demo_register(bus) -- filming scenes: dormant (no tick handler) until a demo runs
 end
 
+require("scripts.v2.oasis_demo")(oasis)
 return oasis

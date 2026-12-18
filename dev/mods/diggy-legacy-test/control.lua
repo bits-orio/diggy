@@ -1,5 +1,5 @@
 -- Dev-only (dev/run-legacy.sh). Two phases, told apart by whether Diggy has
--- the diggy-dev interface:
+-- the diggy-dev interface (the old release does not):
 --   old Diggy (the last release): dig into the rock, put supports down, visit
 --     another planet, research the rocket silo, generate far chunks, then save.
 --   current Diggy loading that save: check the world kept its shape and that

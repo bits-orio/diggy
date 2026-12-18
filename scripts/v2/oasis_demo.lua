@@ -11,10 +11,10 @@
 --     "edge"                  a tier-1 hall with an ordinary cave pocket overlapping its edge: build to the
 --                             edge, concrete across the border, hot cells counted inside and outside
 -- Steps live in storage.oasis_demo as plain data (op, due tick), so a saved game resumes a demo.
-local hash = require("__diggy__.scripts.lib.hash")
-local planets = require("__diggy__.scripts.planets")
-local collapse = require("__diggy__.scripts.collapse")
-local devtools = require("__diggy-dev__.scripts.devtools")
+local hash = require("scripts.lib.hash")
+local planets = require("scripts.planets")
+local collapse = require("scripts.collapse")
+local devtools = require("scripts.v2.devtools")
 
 return function(oasis)
     local KEY = "oasis-demo"

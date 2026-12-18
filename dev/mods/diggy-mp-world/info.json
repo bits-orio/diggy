@@ -5,5 +5,5 @@
   "author": "bits-orio",
   "description": "Dev-only world for dev/run-mp.sh: keeps the cave creatures of every planet region active so a client joins mid-action. Never released.",
   "factorio_version": "2.1",
-  "dependencies": ["diggy", "diggy-dev", "? alien-wildlife-enemies"]
+  "dependencies": ["diggy", "? alien-wildlife-enemies"]
 }

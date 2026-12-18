@@ -1,11 +1,11 @@
 -- Self-contained demo scenes for the v2 features
 -- (remote interface diggy-v2). Each builds around fixed map spots so takes
 -- can be re-filmed; collapses are switched off while a scene is built.
-local devtools = require("__diggy-dev__.scripts.devtools")
-local skylights = require("__diggy__.scripts.v2.skylights")
-local planets = require("__diggy__.scripts.planets")
-local chute = require("__diggy__.scripts.chute")
-local mirror = require("__diggy__.scripts.lib.mirror")
+local devtools = require("scripts.v2.devtools")
+local skylights = require("scripts.v2.skylights")
+local planets = require("scripts.planets")
+local chute = require("scripts.chute")
+local mirror = require("scripts.lib.mirror")
 local function require_mirror() return mirror end
 
 local demos = {}

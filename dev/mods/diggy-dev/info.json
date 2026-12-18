@@ -1,9 +1,0 @@
-{
-  "name": "diggy-dev",
-  "version": "0.1.0",
-  "title": "Diggy dev tools (dev only)",
-  "author": "bits-orio",
-  "description": "Dev-only: filming scenes, test helpers and the diggy-dev remote interface for Diggy. Never released.",
-  "factorio_version": "2.1",
-  "dependencies": ["diggy", "? alien-wildlife-enemies"]
-}

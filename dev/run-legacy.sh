@@ -28,7 +28,6 @@ stage() { # <mods dir> <set> <old|new>
   else
     rsync -a --exclude .git --exclude .run --exclude dev --exclude docs --exclude tools "$REPO/" "$mods/$MOD/"
     sed -i -E 's/("version": *")[^"]+"/\199.0.0"/' "$mods/$MOD/info.json"
-    mkdir -p "$mods/diggy-dev"; rsync -a "$DEV_DIR/mods/diggy-dev/" "$mods/diggy-dev/"; names+=(diggy-dev)
   fi
   harness_patch_version "$mods/$MOD"
   mkdir -p "$mods/diggy-legacy-test"; rsync -a "$TEST_SRC/" "$mods/diggy-legacy-test/"

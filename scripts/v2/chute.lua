@@ -1,7 +1,9 @@
 -- Event wiring for the rocket chute (scripts/chute.lua). control.lua still
 -- routes real rocket-silo builds to chute.on_built; everything else is
--- registered here. Filming scenes live in the dev mod (dev/mods/diggy-dev).
+-- registered here, with the filming remote
+--   remote.call("diggy-v2", "demo_chute", player_index, "build"|"refuse"|"launch")
 local chute = require("scripts.chute")
+local demo = require("scripts.v2.chute_demo")
 local collapse = require("scripts.collapse")
 local mirror = require("scripts.lib.mirror")
 
@@ -74,6 +76,18 @@ function M.register(bus)
 
     bus.nth(2, function(event)
         if next(storage.chutes or {}) then chute.on_nth_tick(event) end
+    end)
+
+    -- Filming scenes (chute_demo.lua): the stepper runs only while a scene does.
+    bus.tick(function(event)
+        if event.tick % 2 == 0 then demo.step(event.tick) end
+        if not storage.chute_demo then bus.sleep("chute-demo") end
+    end, "chute-demo")
+
+    bus.remote("demo_chute", function(player_index, variant)
+        local r = demo.start(player_index, variant or "build")
+        bus.wake("chute-demo")
+        return r
     end)
 
     -- Dev probe: highest ceiling stress per 2-tile ring round (x, y), on open

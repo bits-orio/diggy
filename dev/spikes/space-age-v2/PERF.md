@@ -194,3 +194,10 @@ not the release work. Diggy's modules in the last run: noise 160.4, core
 85.8, chute 2.0, lava2 1.4, ambience 1.0, skylights 0.7, oasis 0.1.
 The dev scenes (`dev-*` owners in the profile) cost 5 ms and exist only with
 the dev mod.
+
+Release pass, demos back in the mod (idle): same stress world, load 16 to
+20: AWE 97.5, Diggy 190.2, total 287.7 ms (0.080 ms/tick). The demo and dev
+modules (devtools, demos, walls, fauna_demo, chute and oasis scenes) show no
+profile line at all: with no scene started they have no event, nth or tick
+handler running (scenes use keyed bus.tick handlers that sleep when done).
+The core line swings with the battle (85.8 in the last run, 25.8 here).

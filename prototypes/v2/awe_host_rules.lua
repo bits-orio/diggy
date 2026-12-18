@@ -20,7 +20,7 @@ data:extend({ {
     data = {
         protected_types = { "wall", "gate" },
         protected_names = {
-            "nuclear-reactor", "diggy-ice-pillar", "diggy-tungsten-strut",
+            "nuclear-reactor",
             "diggy-wall-tungsten", "diggy-wall-holmium", "diggy-wall-carbon", "diggy-wall-cryo",
             "diggy-wall-promethium", "diggy-oasis-monolith", "diggy-oasis-column", "diggy-rocket-chute-anchor",
         },

@@ -1,6 +1,5 @@
--- Ice pillars melt near heat. Any ice pillar with a heat
--- source above 50 degrees within 4 tiles dies; Diggy's own support-removed
--- path then re-judges the ceiling it was holding.
+-- Nests frozen in ice (Aquilo) sleep until a heat source above 50 degrees
+-- comes within 6 tiles; then the nest wakes and its brood attacks.
 local ice = {}
 
 local HEAT_TYPES = { "heat-pipe", "heat-interface", "reactor", "boiler", "heating-tower" }
@@ -58,21 +57,6 @@ end
 
 function ice.on_nth_tick()
     thaw_step()
-    -- Without Space Age there are no ice pillars (the prototype is SA-only).
-    if not prototypes.entity["diggy-ice-pillar"] then return end
-    for _, surface in pairs(game.surfaces) do
-        for _, pillar in pairs(surface.find_entities_filtered { name = "diggy-ice-pillar" }) do
-            for _, h in pairs(surface.find_entities_filtered { type = HEAT_TYPES, position = pillar.position, radius = 4 }) do
-                local ok, temp = pcall(function() return h.temperature end)
-                if ok and temp and temp > 50 then
-                    local pos = pillar.position
-                    pillar.die()
-                    surface.create_entity { name = "water-splash", position = pos }
-                    break
-                end
-            end
-        end
-    end
 end
 
 return ice

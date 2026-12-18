@@ -5,5 +5,5 @@
   "author": "bits-orio",
   "description": "Dev-only test mod for dev/run-tests.sh: checks a fresh Diggy map and that the dev mod's scenes run. Never released.",
   "factorio_version": "2.1",
-  "dependencies": ["diggy", "? diggy-dev", "? alien-wildlife-enemies"]
+  "dependencies": ["diggy", "? alien-wildlife-enemies"]
 }

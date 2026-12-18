@@ -8,10 +8,10 @@
 --   launch  a silo built from the cursor inside the chute, powered, filled
 --           with rocket parts and launched
 -- One demo at a time; it runs from the chute module's 2-tick handler.
-local chute = require("__diggy__.scripts.chute")
-local world = require("__diggy__.scripts.world")
-local mirror = require("__diggy__.scripts.lib.mirror")
-local collapse = require("__diggy__.scripts.collapse")
+local chute = require("scripts.chute")
+local world = require("scripts.world")
+local mirror = require("scripts.lib.mirror")
+local collapse = require("scripts.collapse")
 
 local demo = {}
 

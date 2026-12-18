@@ -1,10 +1,10 @@
 -- The "diggy-dev" remote interface: helpers for tests and filming that reach
 -- into Diggy's internals. Dev only (the diggy-dev mod; a release has none).
-local world = require("__diggy__.scripts.world")
-local caverns = require("__diggy__.scripts.caverns")
-local collapse = require("__diggy__.scripts.collapse")
-local chute = require("__diggy__.scripts.chute")
-local planets = require("__diggy__.scripts.planets")
+local world = require("scripts.world")
+local caverns = require("scripts.caverns")
+local collapse = require("scripts.collapse")
+local chute = require("scripts.chute")
+local planets = require("scripts.planets")
 
 local M = {}
 

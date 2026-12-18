@@ -14,10 +14,10 @@
 --                controller) while each lattice goes up with build sounds.
 --     "<tier>"   just that tier's hall (stone, tungsten, holmium, carbon,
 --                cryo, promethium).
-local planets = require("__diggy__.scripts.planets")
-local world = require("__diggy__.scripts.world")
-local mirror = require("__diggy__.scripts.lib.mirror")
-local collapse = require("__diggy__.scripts.collapse")
+local planets = require("scripts.planets")
+local world = require("scripts.world")
+local mirror = require("scripts.lib.mirror")
+local collapse = require("scripts.collapse")
 
 local walls = {}
 
@@ -307,10 +307,19 @@ function walls.hall_stress(surface, r)
 end
 
 function walls.register(bus)
-    bus.nth(30, on_nth)
-    bus.nth(15, listen)
-    bus.nth(2, build_tick)
-    bus.remote("demo_walls", function(player_index, variant) return walls.demo(player_index, variant) end)
+    -- One keyed handler: it runs only while a scene is being built or watched.
+    bus.tick(function(event)
+        if event.tick % 2 == 0 then build_tick(event) end
+        if event.tick % 15 == 0 then listen(event) end
+        if event.tick % 30 == 0 then on_nth(event) end
+        local d = storage.walls_demo
+        if not storage.walls_build and not (d and (d.at or d.rubble)) then bus.sleep("walls-demo") end
+    end, "walls-demo")
+    bus.remote("demo_walls", function(player_index, variant)
+        local ok = walls.demo(player_index, variant)
+        if ok then bus.wake("walls-demo") end
+        return ok
+    end)
     bus.remote("walls_report", function()
         local d = storage.walls_demo
         if not d then return nil end

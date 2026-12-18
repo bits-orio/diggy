@@ -7,9 +7,7 @@
 local ROWS = {
     ["stone-wall"] = { mult = 1, crowd = true },
     ["nuclear-reactor"] = { fixed = 6 },
-    ["diggy-ice-pillar"] = { mult = 1 },
-    ["diggy-tungsten-strut"] = { mult = 3, reach = 3 },
-    ["diggy-wall-tungsten"] = { mult = 2.5, reach = 1, crowd = true }, -- walls agent: tier ladder (#9)
+    ["diggy-wall-tungsten"] = { mult = 2.5, reach = 1, crowd = true },
     ["diggy-wall-holmium"] = { mult = 3.5, reach = 2, crowd = true },
     ["diggy-wall-carbon"] = { mult = 5, reach = 3, crowd = true },
     ["diggy-wall-cryo"] = { mult = 8.5, reach = 4, crowd = true },

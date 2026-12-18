@@ -273,9 +273,6 @@ end
 for _, name in pairs({ "small-worm-turret", "medium-worm-turret", "big-worm-turret", "behemoth-worm-turret" }) do
     removal_filter[#removal_filter + 1] = { filter = "name", name = name }
 end
-if prototypes.entity["diggy-seismic-charge"] then
-    removal_filter[#removal_filter + 1] = { filter = "name", name = "diggy-seismic-charge" }
-end
 local NESTS = { ["biter-spawner"] = true, ["spitter-spawner"] = true }
 for _, n in pairs({ "gleba-spawner", "gleba-spawner-small" }) do
     if prototypes.entity[n] then NESTS[n] = true end
@@ -294,13 +291,6 @@ local WORMS = {
 
 local function on_removed(event)
     local entity = event.entity
-    if entity.name == "diggy-seismic-charge" then
-        -- Only a detonation (death) brings the roof down.
-        if event.name == defines.events.on_entity_died then
-            collapse.force_area(entity.surface, entity.position.x, entity.position.y, 6)
-        end
-        return
-    end
     if COVER[entity.name] then
         if event.buffer then
             dig_yield.on_player_mined(event)
@@ -514,7 +504,7 @@ bus.on(defines.events.on_rocket_launch_ordered, function(event)
     log("launch tremor: " .. fell .. " rubble")
 end)
 
--- Ice pillars melt near heat, and nests frozen in ice wake (scripts/ice.lua).
+-- Nests frozen in ice wake when heat reaches them (scripts/ice.lua).
 bus.nth(40, function(event)
     ice.on_nth_tick(event)
 end)

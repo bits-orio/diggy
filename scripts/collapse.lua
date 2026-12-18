@@ -737,7 +737,7 @@ end
 
 -- Bring cells down on demand. With min_stress, only cells
 -- already above it fall (a tremor finds the weak spots); without, every
--- open cell in the disc (a seismic charge). Supports and big threats are
+-- open cell in the disc. Supports and big threats are
 -- spared by fill_cell as in any collapse.
 function collapse.force_area(surface, x, y, radius, min_stress)
     local seed = surface.map_gen_settings.seed

@@ -1,7 +1,7 @@
 -- Dev-only test mod (TEST_MOD in dev/harness.conf). Runs in the game's test
 -- mode on a fresh map: logs DIGGY_TEST PASS/FAIL lines and DONE.
 local SPACE_AGE = script.active_mods["space-age"] ~= nil
-local DEV = script.active_mods["diggy-dev"] ~= nil
+local DEV = true
 local failures, t = 0, {}
 
 local function check(name, ok, why)

@@ -3,9 +3,9 @@
 --   open_path(si, x1, y1, x2, y2, w)  carve a tunnel
 --   region_map(si, cx, cy, half, step, path)   write the region layout as a PPM
 --   cinema(player_index, zoom)        film mode: ALT on, GUI hidden, console cleared
-local world = require("__diggy__.scripts.world")
-local planets = require("__diggy__.scripts.planets")
-local Simplex = require("__diggy__.scripts.lib.simplex")
+local world = require("scripts.world")
+local planets = require("scripts.planets")
+local Simplex = require("scripts.lib.simplex")
 
 local devtools = {}
 

@@ -10,11 +10,11 @@
 --   wyrm_check, wyrm_state, cinder_check, gleba_check, aquilo_check,
 --   fulgora_stats, fulgora_spawn: forwarded to "awe-dev" unchanged
 -- Without AWE every one of them returns a short message.
-local planets = require("__diggy__.scripts.planets")
-local world = require("__diggy__.scripts.world")
-local mirror = require("__diggy__.scripts.lib.mirror")
-local devtools = require("__diggy-dev__.scripts.devtools")
-local Simplex = require("__diggy__.scripts.lib.simplex")
+local planets = require("scripts.planets")
+local world = require("scripts.world")
+local mirror = require("scripts.lib.mirror")
+local devtools = require("scripts.v2.devtools")
+local Simplex = require("scripts.lib.simplex")
 
 local fauna_demo = {}
 
@@ -31,10 +31,10 @@ local SCENES = {
         supports = { name = "stone-wall", xs = { -15, 15, 4 }, ys = { -9, -5, -1, 3, 7 } } },
     gleba = { region = "gleba", angles = { 0.5, 0.42, 0.58, 0.35, 0.65 }, d = { 100, 260, 4 }, room = { 26, 18 },
         pocket = { w = 22, h = 15, rx = 18, ry = 12, wob = 0.16, salt = 4402 }, collapse = { collapse = true, walls = true },
-        supports = { name = "diggy-tungsten-strut", xs = { -18, 18, 4 }, ys = { -10, -5, 5, 10 } } },
+        supports = { name = "diggy-wall-tungsten", xs = { -18, 18, 4 }, ys = { -10, -5, 5, 10 } } },
     aquilo = { region = "aquilo", angles = { -0.5, -0.42, -0.58, -0.35, -0.65 }, d = { 110, 280, 4 }, room = { 26, 18 },
         pocket = { w = 24, h = 16, rx = 20, ry = 13, wob = 0.14, salt = 4411 }, collapse = { wave = true, harrier = true },
-        supports = { name = "diggy-tungsten-strut", xs = { -20, 20, 4 }, ys = { -10, -5, 0, 5, 10 } } },
+        supports = { name = "diggy-wall-tungsten", xs = { -20, 20, 4 }, ys = { -10, -5, 0, 5, 10 } } },
     fulgora = { region = "fulgora", angles = { 0, 0.05, -0.05, 0.1, -0.1 }, d = { 110, 220, 2 }, room = { 14, 12 },
         blob = 13 },
 }

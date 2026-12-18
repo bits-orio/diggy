@@ -149,7 +149,7 @@ testing."
 - In "Compatibility": replace "Space Age is supported where present, and entirely optional." with "Space Age is optional. With it: planet regions, planet caves, the rocket chute and the planet walls. Without it nothing changes." Add: "[Alien Wildlife Enemies](https://mods.factorio.com/mod/alien-wildlife-enemies) is optional and adds the planet creatures." and "Existing 0.3.1 maps load and keep their world; see the note at the top."
 - Replace the line "Requires **Factorio 2.1** ... and a **brand-new map**." with "Requires **Factorio 2.1** (`base >= 2.1`). Planet regions need a map made with 0.4.0. On Factorio 2.0, use 0.2.2."
 - In "Development": add
-  `dev/run-tests.sh` (smoke and scenario tests, base and Space Age; `WITH_AWE=1` adds Alien Wildlife Enemies for the Space Age set), `dev/run-legacy.sh` (old-save test), `dev/run-mp.sh` (multiplayer join), and a line that `dev/mods/` holds dev-only mods (`diggy-dev`: filming scenes and test helpers, never in the release zip).
+  `dev/run-tests.sh` (smoke and scenario tests, base and Space Age; `WITH_AWE=1` adds Alien Wildlife Enemies for the Space Age set), `dev/run-legacy.sh` (old-save test), `dev/run-mp.sh` (multiplayer join), and a line that `dev/mods/` holds the dev-only test mods. The filming scenes and test helpers are part of the mod (remote interfaces `diggy-v2` and `diggy-dev`) and cost nothing until a scene is started.
 - Under "Design docs", the SPIKE.md line stays (it is the original engine spike).
 
 ## 5. Checks run for this draft
