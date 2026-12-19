@@ -1,4 +1,14 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.4.2
+Date: 2026-12-19
+  Changes:
+    - Noise attacks come at most once every 90 seconds per surface, aimed at the zone the cave heard best, so a big base is not attacked more often than a small one. Map setting "Seconds between noise attacks".
+    - Noise ripples on machines are off by default. Turn them on per player with "Show noise ripples on machines".
+  Features:
+    - Stone path or concrete at the foot of a rock face keeps noise attackers from coming out there.
+  Bugfixes:
+    - Biters drawn by noise could appear in the middle of the base when no rock was within 40 tiles. They now come out of the nearest rock face.
+---------------------------------------------------------------------------------------------------
 Version: 0.4.1
 Date: 2026-12-18
   Changes:
