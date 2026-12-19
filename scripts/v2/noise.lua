@@ -9,11 +9,18 @@
 -- consumption bonus) make a machine quieter, speed modules louder, and the
 -- Acoustic dampening research takes 20% off per level.
 --
+-- Attackers come out of the nearest rock face whose foot is bare floor
+-- (scripts/lib/emerge.lua): never out of the middle of a hall, never through
+-- paving. A surface gets one attack per gap ("diggy-noise-attack-gap"
+-- seconds), aimed at the zone the cave heard best, so a big base is not
+-- attacked more often than a small one, only harder.
+--
 -- Cheap: machines are visited round-robin (MAX_PER_STEP every STEP ticks); noise
 -- sums per 48x48 zone; a sweep closes once every machine was visited.
 local planets = require("scripts.planets")
 local hash = require("scripts.lib.hash")
 local eyes = require("scripts.lib.eyes")
+local emerge = require("scripts.lib.emerge")
 
 local noise = {}
 
@@ -36,7 +43,7 @@ local GAIN = 0.35         -- attention per point over QUIET per sweep
 local TRIGGER = 100
 local COOLDOWN = 60 * 60  -- per chunk, after an attack
 local DIG_NOISE = 6
-local S_ATTACK = 190
+local FACE_REACH = 160     -- tiles: how far out an attack looks for a rock face
 
 local function st()
     storage.noise = storage.noise or { list = {}, cursor = 1, acc = {}, level = {}, attention = {}, cool = {}, loudest = {} }
@@ -99,40 +106,38 @@ local function add(key, amount, x, y, si)
 end
 
 -- Sound ripples on a noisy machine: rings whose size and brightness follow
--- its loudness (an efficiency-moduled drill barely ripples).
+-- its loudness (an efficiency-moduled drill barely ripples). Drawn only for
+-- the players who turned on "diggy-noise-ripples" (off by default).
 local SEEN = 64 -- tiles: about a screen at normal zoom
 
-local function ripple(e, loud)
+local function ripple_viewers()
+    local out
+    for _, p in pairs(game.connected_players) do
+        if p.mod_settings["diggy-noise-ripples"].value then
+            out = out or {}
+            out[#out + 1] = p
+        end
+    end
+    return out
+end
+
+local function ripple(e, loud, viewers)
     local r0 = 1.2 + loud * 0.22
     local a = math.min(1, 0.25 + loud / 10)
     for k = 0, 2 do
         local f = (1 - k * 0.3) * a
         rendering.draw_circle { surface = e.surface, target = e, radius = r0 + k * (0.6 + loud * 0.15),
-            width = 3, color = { 1 * f, 0.85 * f, 0.45 * f, f }, time_to_live = 20 + k * 10, draw_on_ground = true }
+            width = 3, color = { 1 * f, 0.85 * f, 0.45 * f, f }, time_to_live = 20 + k * 10, draw_on_ground = true,
+            players = viewers }
     end
-end
-
--- Find where the cave wall is, walking out from the target: the attackers
--- come out of it.
-local function wall_point(surface, x, y, a)
-    local last
-    for d = 4, 40 do
-        local px, py = x + math.cos(a) * d, y + math.sin(a) * d
-        local tile = surface.get_tile(px, py)
-        if not tile.valid or tile.name == "out-of-map" then return last end
-        if surface.count_entities_filtered { position = { px, py }, radius = 0.7, type = "simple-entity" } > 0 then
-            return last or { x = px, y = py }
-        end
-        last = { x = px, y = py }
-    end
-    return last
 end
 
 local BITERS = { { "small-biter", "small-spitter" }, { "medium-biter", "medium-spitter" }, { "big-biter", "big-spitter" } }
 
 local function biters(surface, target, intensity)
-    local a = hash.roll(math.floor(target.x), math.floor(target.y), game.tick, S_ATTACK) * 2 * math.pi
-    local p = wall_point(surface, target.x, target.y, a) or { x = target.x + math.cos(a) * 12, y = target.y + math.sin(a) * 12 }
+    -- No reachable face with a bare foot (a hall paved to its walls): nothing comes
+    local p = emerge.wall_point(surface, target, 4, FACE_REACH)
+    if not p then return false end
     local evo = game.forces.enemy.get_evolution_factor(surface)
     local tier = BITERS[evo > 0.6 and 3 or evo > 0.3 and 2 or 1]
     local n = 4 + intensity * 4
@@ -248,34 +253,62 @@ local function tuned_intensity(surface, level)
     return math.min(3, i)
 end
 
+-- One attack per surface per gap: while a surface waits, its zones keep
+-- their attention (held at the trigger) and the best heard goes next.
+local function gap_ticks()
+    return 60 * settings.global["diggy-noise-attack-gap"].value
+end
+
+local function surface_of(key)
+    return tonumber(key:match("^(%d+):"))
+end
+
 local function close_sweep()
     local s = st()
+    s.next_at = s.next_at or {}
     local tuned = storage.noise_tuning == "tuned"
     -- Attention grows per second of noise, however long a sweep took
     local dt = math.max(1, game.tick - (s.last_close or game.tick - 30)) / 30
     s.last_close = game.tick
     s.level = s.acc
     s.acc = {}
+    -- Per surface, the ready zone the cave heard best (ties: the smaller key)
+    local best = {}
     for key, level in pairs(s.level) do
         local over = level - QUIET
         local push = math.max(0, over) * GAIN
         if tuned then push = math.sqrt(math.max(0, over)) * TUNED_GAIN end
         local a = (s.attention[key] or 0) * (0.97 ^ dt) + push * dt * (storage.noise_gain_boost or 1)
-        s.attention[key] = a
         if a >= TRIGGER and (s.cool[key] or 0) <= game.tick then
-            local l = s.loudest[key]
-            local surface = l and game.surfaces[l.si]
-            if surface and surface.valid then
-                local intensity = level > QUIET * 3 and 3 or level > QUIET * 2 and 2 or 1
-                if tuned then intensity = tuned_intensity(surface, level) end
-                local who = noise.attack(surface, { x = l.x, y = l.y }, intensity)
-                log("DIGGY_V2 noise attack " .. key .. " level=" .. math.floor(level) .. " by " .. tostring(who))
+            local si = surface_of(key)
+            local b = best[si]
+            if (s.next_at[si] or 0) > game.tick then
+                a = TRIGGER -- waiting for the surface's gap
+            elseif not b or a > b.a or (a == b.a and key < b.key) then
+                best[si] = { key = key, a = a, level = level }
+            end
+        end
+        s.attention[key] = a
+    end
+    for si, b in pairs(best) do
+        local key, level = b.key, b.level
+        local l = s.loudest[key]
+        local surface = l and game.surfaces[l.si]
+        local who
+        if surface and surface.valid then
+            local intensity = level > QUIET * 3 and 3 or level > QUIET * 2 and 2 or 1
+            if tuned then intensity = tuned_intensity(surface, level) end
+            who = noise.attack(surface, { x = l.x, y = l.y }, intensity)
+            log("DIGGY_V2 noise attack " .. key .. " level=" .. math.floor(level) .. " by " .. tostring(who))
+            if who then
                 rendering.draw_text { text = { "diggy.noise-heard" }, surface = surface, target = { l.x, l.y - 2 },
                     color = { 1, 0.35, 0.25 }, scale = 1.5, alignment = "center", time_to_live = 180 }
+                s.next_at[si] = game.tick + gap_ticks()
+                s.attacks, s.last_attack = (s.attacks or 0) + 1, key
             end
-            s.attention[key] = 0
-            s.cool[key] = game.tick + (tuned and surface and surface.valid and tuned_cooldown(surface) or COOLDOWN)
         end
+        s.attention[key] = 0
+        s.cool[key] = game.tick + (tuned and surface and surface.valid and tuned_cooldown(surface) or COOLDOWN)
     end
     for key in pairs(s.attention) do
         if not s.level[key] then
@@ -295,6 +328,7 @@ local function on_step(event)
     local damp = {} -- per force, for this step (research changes it rarely)
     local online = {} -- per force: anyone of it connected? (MTS: idle teams make no noise)
     local spin = math.floor(event.tick / 30)
+    local viewers -- players who see ripples: looked up once per step, when needed
     while visited < MAX_PER_STEP and n > 0 do
         if s.cursor > n then
             s.cursor = 1
@@ -333,7 +367,10 @@ local function on_step(event)
                     loud = loud * math.max(0.2, 1 + e.consumption_bonus) * (1 + math.max(0, e.speed_bonus) * 0.5)
                 end
                 add(m.key, loud, m.x, m.y, m.si)
-                if (m.unit + spin) % 4 == 0 and not storage.noise_ripples_off and eyes.near(m.si, m.x, m.y, SEEN) then ripple(e, loud) end
+                if (m.unit + spin) % 4 == 0 and not storage.noise_ripples_off and eyes.near(m.si, m.x, m.y, SEEN) then
+                    if viewers == nil then viewers = ripple_viewers() or false end
+                    if viewers then ripple(e, loud, viewers) end
+                end
             end
             s.cursor = s.cursor + 1
         end
@@ -412,13 +449,19 @@ function noise.register(bus)
     bus.remote("noise_rescan", rescan)
     bus.remote("noise_meter", function(on) storage.noise_meter = on end)
     bus.remote("noise_tuning", function(mode) storage.noise_tuning = mode end) -- nil or "tuned" (N6)
+    -- Noise heard in a zone this sweep, as if a machine there were that loud
+    bus.remote("noise_add", function(surface_index, x, y, amount)
+        add(chunk_key(surface_index, x, y), amount, x, y, surface_index)
+    end)
     bus.remote("noise_attack", function(surface_index, x, y, intensity)
         return noise.attack(game.surfaces[surface_index], { x = x, y = y }, intensity or 1)
     end)
     bus.remote("noise_state", function(surface_index, x, y)
         local s = st()
         local key = chunk_key(surface_index, x, y)
-        return { level = s.level[key] or 0, attention = s.attention[key] or 0, machines = #s.list }
+        return { level = s.level[key] or 0, attention = s.attention[key] or 0, machines = #s.list,
+            key = key, attacks = s.attacks or 0, last = s.last_attack,
+            wait = math.max(0, (s.next_at and s.next_at[surface_index] or 0) - game.tick) }
     end)
 end
 

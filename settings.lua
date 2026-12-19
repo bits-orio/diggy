@@ -135,4 +135,21 @@ data:extend({
         maximum_value = 10,
         order = "b-g",
     },
+    {
+        type = "int-setting",
+        setting_type = "runtime-global",
+        name = "diggy-noise-attack-gap",
+        default_value = 90,
+        minimum_value = 10,
+        maximum_value = 3600,
+        order = "b-h",
+    },
+    -- Per player
+    {
+        type = "bool-setting",
+        setting_type = "runtime-per-user",
+        name = "diggy-noise-ripples",
+        default_value = false,
+        order = "d-a",
+    },
 })

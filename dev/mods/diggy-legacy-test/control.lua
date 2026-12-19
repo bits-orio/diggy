@@ -68,6 +68,7 @@ local function old_phase(tick)
         -- What the old Diggy says about its world (0.4.0 and newer can tell)
         local st = dev("planet_state")
         t.old_regions = st and st.regions or false
+        t.old_layout = st and st.layout or 1 -- 0.4.0 had one layout and no field for it
         t.old_theme = { far = dev("theme_wall", 1, 230, 0), near = dev("theme_wall", 1, 100, 0) }
         log(TAG .. " old: regions " .. tostring(t.old_regions) .. ", theme at 100,0 " .. tostring(t.old_theme.near)
             .. ", at 230,0 " .. tostring(t.old_theme.far))
@@ -93,8 +94,8 @@ local function new_phase(tick)
                 "not researched")
         else
             check("old save keeps its regions", st.regions == true, serpent.line(st))
-            check("and the small Nauvis core", st.layout == 1 and near == t.old_theme.near and far == t.old_theme.far,
-                serpent.line { layout = st.layout, near = near, far = far, was = t.old_theme })
+            check("and its Nauvis core", st.layout == t.old_layout and near == t.old_theme.near and far == t.old_theme.far,
+                serpent.line { layout = st.layout, was_layout = t.old_layout, near = near, far = far, was = t.old_theme })
         end
         check("existing far chunks stay void", surface.get_tile(230, 0).name == "out-of-map", surface.get_tile(230, 0).name)
         if PLANET then

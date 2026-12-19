@@ -190,6 +190,7 @@ end
 -- Noise: two drill lines on ore, one with efficiency modules.
 function demos.noise(player, variant)
     local surface = surface1()
+    if player then player.mod_settings["diggy-noise-ripples"] = { value = true } end -- the film shows them
     local c = { x = 24, y = 24 }
     devtools.open_blob(surface, c.x, c.y, 16)
     clear_enemies(surface, c, 60)
