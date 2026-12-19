@@ -30,7 +30,7 @@ end
 -- 40-tile wall search: the biters must still come out of its rock face.
 -- A hall paved to its walls: nothing comes. Two noisy halls on one surface:
 -- one attack per gap, the second only after it.
-local HALL, PAVED = { x = -150, y = 0 }, { x = -150, y = 220 }
+local HALL, PAVED, WET = { x = -150, y = 0 }, { x = -150, y = 220 }, { x = -150, y = 320 }
 local NOISY = { { x = 150, y = 0 }, { x = 150, y = 150 } }
 
 local function noise_scenes(surface)
@@ -55,6 +55,20 @@ local function noise_scenes(surface)
     local face = remote.call("awe-host", "emerge_point", 1, PAVED, "wall", 4, 48)
     check("a hall paved up to its walls lets nothing out", who == nil and face == nil and #enemies(surface, PAVED, 60) == 0,
         tostring(who) .. " " .. serpent.line(face))
+
+    -- A pool filling a hall up to its rock: water is no place to come out of
+    remote.call("diggy-v2", "open_blob", 1, WET.x, WET.y, 8)
+    clear(surface, WET, 60)
+    local wet = {}
+    for x = WET.x - 16, WET.x + 16 do for y = WET.y - 16, WET.y + 16 do
+        if surface.get_tile(x, y).name ~= "out-of-map"
+            and surface.count_entities_filtered { area = { { x, y }, { x + 1, y + 1 } }, type = "simple-entity" } == 0 then
+            wet[#wet + 1] = { name = "water", position = { x, y } }
+        end
+    end end
+    surface.set_tiles(wet, true, false, true, true)
+    local pool = remote.call("awe-host", "emerge_point", 1, WET, "wall", 4, 48)
+    check("a pool against the rock lets nothing out", #wet > 0 and pool == nil, #wet .. " water tiles, " .. serpent.line(pool))
 
     remote.call("diggy-dev", "set_setting", "diggy-noise-attack-gap", 10)
     for _, c in pairs(NOISY) do

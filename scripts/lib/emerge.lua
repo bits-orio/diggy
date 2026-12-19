@@ -2,9 +2,11 @@
 -- noise attacks and AWE's raids (through the "awe-host" interface) both ask
 -- here, so the rule is the same for every creature:
 --   * they come out of rock, never out of the middle of an open hall;
---   * paved floor (stone path, concrete) is not dug through: a face whose
---     foot is paved lets nothing out. Paving a gallery up to its walls
---     closes it.
+--   * they come out on bare cave floor only: a face whose foot is paved
+--     (stone path, concrete) or water lets nothing out. Paving a gallery up
+--     to its walls closes it. (A foot of water used to count: units cannot
+--     stand there, so they were placed on the nearest dry tile, often the
+--     players' floor beside a pool.)
 -- Read from the tile mirror (scripts/lib/mirror.lua), so a search is cheap.
 local mirror = require("scripts.lib.mirror")
 
@@ -16,8 +18,8 @@ end
 
 -- Water, bare floor or paving: a ray walks on.
 local function open(v) return v ~= nil and v >= mirror.WATER and v < 8 end
--- Water or bare floor: something can come out here.
-local function bare(v) return v == mirror.WATER or v == mirror.FLOOR end
+-- Bare floor: something can come out here.
+local function bare(v) return v == mirror.FLOOR end
 
 function emerge.is_open(surface, x, y) return open(code(surface, x, y)) end
 function emerge.is_bare(surface, x, y) return bare(code(surface, x, y)) end
@@ -37,7 +39,7 @@ end
 -- rays. The rays march outward together, half a tile at a time, so the
 -- search stops at the first face reached past min_r instead of running
 -- every ray to its end (the nearest face, the first ray on a tie). A ray
--- whose face has a paved foot ends there with nothing.
+-- whose face has a paved or flooded foot ends there with nothing.
 local RAYS = 24
 function emerge.wall_point(surface, near, min_r, max_r)
     local a0 = (game.tick % 997) / 997
