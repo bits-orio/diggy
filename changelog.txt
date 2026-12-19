@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.4.3
+Date: 2026-12-19
+  Bugfixes:
+    - Noise attackers could come out of a pool that reaches a rock face and land on the floor beside it. Water at the foot of a rock face no longer lets anything out.
+---------------------------------------------------------------------------------------------------
 Version: 0.4.2
 Date: 2026-12-19
   Changes:
