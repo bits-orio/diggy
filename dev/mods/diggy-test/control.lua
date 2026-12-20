@@ -30,8 +30,9 @@ end
 -- 40-tile wall search: the biters must still come out of its rock face.
 -- A hall paved to its walls: nothing comes. Two noisy halls on one surface:
 -- one attack per gap, the second only after it.
--- Counts and amounts in the ore window on seed 1, as Diggy 0.4.3 placed them
-local ORE_PRINT = "coal=382/1158384 copper-ore=567/1993429 crude-oil=40/7253605 iron-ore=850/4261251 stone=499/1439992 uranium-ore=243/717751"
+-- Counts and amounts in the ore window on seed 1 at default sliders: as
+-- Diggy 0.4.3 placed them, with the oil yield tripled in 0.5.0
+local ORE_PRINT = "coal=382/1158384 copper-ore=567/1993429 crude-oil=40/21760855 iron-ore=850/4261251 stone=499/1439992 uranium-ore=243/717751"
 local HALL, PAVED, WET = { x = -150, y = 0 }, { x = -150, y = 220 }, { x = -150, y = 320 }
 local NOISY = { { x = 150, y = 0 }, { x = 150, y = 150 } }
 
@@ -103,7 +104,7 @@ local function ore_checks()
         print[#print + 1] = n .. "=" .. (count[n] or 0) .. "/" .. (sum[n] or 0)
     end
     print = table.concat(print, " ")
-    check("default sliders give the veins Diggy always had", print == ORE_PRINT, print)
+    check("default sliders give Diggy's own veins", print == ORE_PRINT, print)
 
     remote.call("diggy-dev", "ore_controls_test", { ["iron-ore"] = { frequency = 1, size = 1, richness = 2 },
         ["crude-oil"] = { frequency = 1, size = 1, richness = 0.5 } })
@@ -178,6 +179,31 @@ local function ore_checks()
     end
 end
 
+-- AWE (when installed) in a Vulcanus-region hall paved up to its walls:
+-- the wave comes out of the rock faces (Diggy's floor rule), the flyers drop
+-- from the ceiling and the wyrm crosses face to face (AWE's own rules), so
+-- paving stops only the wave. A bare hall beside it is the control.
+local function awe_paving(surface)
+    local paved, bare = { x = -700, y = 60 }, { x = -700, y = -60 }
+    for _, c in pairs({ paved, bare }) do
+        remote.call("diggy-v2", "open_blob", 1, c.x, c.y, 18)
+        clear(surface, c, 60)
+    end
+    local tiles = {}
+    for x = paved.x - 26, paved.x + 26 do for y = paved.y - 26, paved.y + 26 do
+        if surface.get_tile(x, y).name ~= "out-of-map" then tiles[#tiles + 1] = { name = "concrete", position = { x, y } } end
+    end end
+    surface.set_tiles(tiles, true, false, true, true)
+    local where = remote.call("diggy-dev", "theme_wall", 1, paved.x, paved.y) .. " / " .. remote.call("diggy-dev", "theme_wall", 1, bare.x, bare.y)
+    local wave_bare = remote.call("awe", "wave", "vulcanus", 1, bare.x, bare.y, 8)
+    local wave_paved = remote.call("awe", "wave", "vulcanus", 1, paved.x, paved.y, 8)
+    local flyers = remote.call("awe", "flyer", "vulcanus", 1, paved.x, paved.y, 4)
+    local wyrm = remote.call("awe", "boss", "vulcanus", 1, paved.x, paved.y, 1)
+    local seen = serpent.line { where = where, wave_bare = wave_bare, wave_paved = wave_paved, flyers = flyers, wyrm = wyrm }
+    check("AWE in Vulcanus: a paved hall stops the wave", wave_bare > 0 and wave_paved == 0, seen)
+    check("AWE in Vulcanus: flyers and the wyrm still come to a paved hall", flyers > 0 and wyrm == true, seen)
+end
+
 local function noise_state() return remote.call("diggy-v2", "noise_state", 1, 0, 0) end
 
 local function quiet(name, fn)
@@ -225,6 +251,8 @@ script.on_event(defines.events.on_tick, function(e)
         check("digging opens floor", open_tiles(surface, 0, 0, 40) > t.open0, t.open0)
     elseif e.tick == 40 then
         if DEV then quiet("noise scenes", function() noise_scenes(surface) end) end
+    elseif e.tick == 50 then
+        if DEV and SPACE_AGE and remote.interfaces["awe"] then quiet("AWE scenes", function() awe_paving(surface) end) end
     elseif e.tick == 700 then
         if DEV then
             local rubble = surface.count_entities_filtered { name = "diggy-rubble" }

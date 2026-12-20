@@ -38,8 +38,11 @@ local OIL = {
     field_threshold = 0.55,
     cell = 5, -- one well candidate per 5x5 tile cell
     min_depth = 120,
-    base = 50000,
-    per_dist = 200,
+    -- Yield per well: (base + per_dist x distance) x (1 + distance / 400), in
+    -- the engine's units (300000 = 100%). Three times the 0.4.x values (Dec
+    -- 2026): 96% at 120 tiles, 135% at 200, 260% at 400.
+    base = 150000,
+    per_dist = 600,
 }
 
 -- The well candidate is the hash-champion of its cell: guaranteed spacing
