@@ -223,7 +223,9 @@ for i, t in ipairs(TIERS) do
                 i == 1 and { "entity-name.stone-wall" } or { "entity-name.diggy-wall-" .. TIERS[i - 1].key } },
             icons = { { icon = dir .. "technology.png", icon_size = 256 } },
             effects = { { type = "unlock-recipe", recipe = name } },
-            prerequisites = with(t.tech.prerequisites, i > 1 and { "diggy-wall-" .. TIERS[i - 1].key } or {}),
+            -- One tier at a time: each wall needs the research of the one below
+            -- (the first needs the vanilla stone wall's), so no tier is skipped
+            prerequisites = with(t.tech.prerequisites, { i > 1 and ("diggy-wall-" .. TIERS[i - 1].key) or "stone-wall" }),
             unit = { count = t.tech.count, time = t.tech.time, ingredients = packs(t.tech.packs) },
             order = "d-a-" .. i,
         },

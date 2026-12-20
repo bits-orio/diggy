@@ -36,7 +36,13 @@ planets.THEMES = {
         starter = { "scrap" },
         ores = { { name = "scrap", control = "scrap", seed = 2400, width = 0.07, min_depth = 20, base = 500, per_dist = 3 } },
         controls = { scrap = "scrap" },
-        threats = {}, -- quiet until U4 sentinels
+        -- Light: half-size packs and no nests. With Alien Wildlife Enemies
+        -- the pack is its scrap skitters (awe = the region it asks for),
+        -- otherwise small biters, medium from 25% evolution.
+        threats = {
+            { awe = "fulgora", biter = "small-biter", spitter = "small-spitter", no_nest = true, scale = 0.5 },
+            { awe = "fulgora", biter = "medium-biter", spitter = "medium-spitter", no_nest = true, scale = 0.5 },
+        },
         finds = { { name = "fulgoran-ruin-vault", chance = 0.003, embed = true }, { name = "fulgoran-ruin-small", chance = 0.01 } },
     },
     gleba = {

@@ -229,7 +229,7 @@ local GUARD -- spec of the pocket being made: { spawners = n, worms = n }
 local function populate_guard(surface, cx, cy, radius, seed, depth)
     local evolution = math.max(game.forces.enemy.get_evolution_factor(surface), math.min(depth / 1500, 0.9))
     local planet = planets.threat_tier(surface, evolution, cx, cy)
-    if planet == false then return {} end
+    if planet == false or (planet and planet.no_nest) then return {} end -- Fulgora: no nests, no guards
     local tier = dig_spawner.tier_for(evolution)
     local center = { cx + 0.5, cy + 0.5 }
     for i = 1, GUARD.spawners do

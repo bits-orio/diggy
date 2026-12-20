@@ -22,7 +22,9 @@ for group_index, group in ipairs(GROUPS) do
         tier = tier + 1
         local prerequisites = {}
         if tier == 1 then
-            prerequisites = { group.gate }
+            -- Cave flooring (prototypes/v2/flooring.lua) is cheap and unlocks
+            -- nothing: it is here so every player reads what floors do
+            prerequisites = { group.gate, "diggy-cave-flooring" }
         elseif step == 1 then
             prerequisites = { "diggy-dig-speed-" .. (tier - 1), group.gate }
         else

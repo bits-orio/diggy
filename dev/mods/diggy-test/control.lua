@@ -46,6 +46,8 @@ local function noise_scenes(surface)
     end
     check("noise attackers come out of the rock face, not the middle of a wide hall", #units > 0 and inside == 0,
         #units .. " units, " .. inside .. " with no rock within 6 tiles")
+    local far = remote.call("awe-host", "emerge_point", 1, HALL, "wall", 4, 30)
+    check("an AWE wave finds a rock face beyond its own 30-tile reach", far ~= nil, serpent.line(far))
 
     remote.call("diggy-v2", "open_blob", 1, PAVED.x, PAVED.y, 8)
     clear(surface, PAVED, 60)
@@ -179,29 +181,93 @@ local function ore_checks()
     end
 end
 
--- AWE (when installed) in a Vulcanus-region hall paved up to its walls:
--- the wave comes out of the rock faces (Diggy's floor rule), the flyers drop
--- from the ceiling and the wyrm crosses face to face (AWE's own rules), so
--- paving stops only the wave. A bare hall beside it is the control.
-local function awe_paving(surface)
-    local paved, bare = { x = -700, y = 60 }, { x = -700, y = -60 }
-    for _, c in pairs({ paved, bare }) do
-        remote.call("diggy-v2", "open_blob", 1, c.x, c.y, 18)
-        clear(surface, c, 60)
+-- The floor ladder with AWE (scripts/lib/emerge.lua), in Vulcanus-region
+-- halls, each with a chest of the player's force (its research counts):
+-- stone path and up stop the wave at the walls, concrete stops flyers once
+-- Reinforced flooring is researched, refined concrete stops the wyrm once
+-- Sealed flooring is. A bare hall is the control.
+local function hall(surface, c, r, tile)
+    remote.call("diggy-v2", "open_blob", 1, c.x, c.y, r)
+    clear(surface, c, 60)
+    if tile then
+        local tiles = {}
+        for x = c.x - r * 1.5, c.x + r * 1.5 do for y = c.y - r * 1.5, c.y + r * 1.5 do
+            if surface.get_tile(x, y).name ~= "out-of-map" then tiles[#tiles + 1] = { name = tile, position = { x, y } } end
+        end end
+        surface.set_tiles(tiles, true, false, true, true)
     end
-    local tiles = {}
-    for x = paved.x - 26, paved.x + 26 do for y = paved.y - 26, paved.y + 26 do
-        if surface.get_tile(x, y).name ~= "out-of-map" then tiles[#tiles + 1] = { name = "concrete", position = { x, y } } end
-    end end
-    surface.set_tiles(tiles, true, false, true, true)
-    local where = remote.call("diggy-dev", "theme_wall", 1, paved.x, paved.y) .. " / " .. remote.call("diggy-dev", "theme_wall", 1, bare.x, bare.y)
-    local wave_bare = remote.call("awe", "wave", "vulcanus", 1, bare.x, bare.y, 8)
-    local wave_paved = remote.call("awe", "wave", "vulcanus", 1, paved.x, paved.y, 8)
-    local flyers = remote.call("awe", "flyer", "vulcanus", 1, paved.x, paved.y, 4)
-    local wyrm = remote.call("awe", "boss", "vulcanus", 1, paved.x, paved.y, 1)
-    local seen = serpent.line { where = where, wave_bare = wave_bare, wave_paved = wave_paved, flyers = flyers, wyrm = wyrm }
-    check("AWE in Vulcanus: a paved hall stops the wave", wave_bare > 0 and wave_paved == 0, seen)
-    check("AWE in Vulcanus: flyers and the wyrm still come to a paved hall", flyers > 0 and wyrm == true, seen)
+    surface.create_entity { name = "wooden-chest", position = { c.x + 0.5, c.y + 0.5 }, force = "player" }
+end
+
+local function research(reinforced, sealed)
+    local techs = game.forces.player.technologies
+    techs["diggy-reinforced-flooring"].researched = reinforced
+    techs["diggy-sealed-flooring"].researched = sealed
+end
+
+-- One research state per tick: AWE keeps its spawn answers for the tick.
+local LADDER = { bare = { x = -700, y = -60 }, concrete = { x = -700, y = 60 }, refined = { x = -700, y = 180 },
+    paved = { x = -700, y = 300 }, pocket = { x = -700, y = 340 } }
+local function ladder_call(what, c, n) return remote.call("awe", what, "vulcanus", 1, c.x, c.y, n) end
+
+local function awe_paving(surface, step)
+    local L = LADDER
+    if step == 1 then
+        hall(surface, L.bare, 18)
+        hall(surface, L.concrete, 18, "concrete")
+        hall(surface, L.refined, 18, "refined-concrete")
+        hall(surface, L.paved, 12, "concrete")
+        hall(surface, L.pocket, 5)
+        t.ladder = {}
+        research(true, true)
+        t.ladder.sealed = { wyrm_refined = ladder_call("boss", L.refined, 1), flyers_concrete = ladder_call("flyer", L.concrete, 4),
+            rise = remote.call("awe-host", "sealed", 1, L.refined.x, L.refined.y, "rise") }
+        research(true, false)
+    elseif step == 2 then
+        local drop = remote.call("awe-host", "emerge_point", 1, L.paved, "ceiling", 2, 6)
+        t.ladder.reinforced = { wyrm_refined = ladder_call("boss", L.refined, 1), flyers_concrete = ladder_call("flyer", L.concrete, 4),
+            rise = remote.call("awe-host", "sealed", 1, L.refined.x, L.refined.y, "rise"),
+            flyers_moved = ladder_call("flyer", L.paved, 4), drop_y = drop and math.floor(drop.y) }
+        research(false, false)
+    else
+        local seen = t.ladder
+        seen.none = { flyers_concrete = ladder_call("flyer", L.concrete, 4), wave_concrete = ladder_call("wave", L.concrete, 8),
+            wave_bare = ladder_call("wave", L.bare, 8), land = remote.call("awe-host", "sealed", 1, L.concrete.x, L.concrete.y, "land") }
+        local line = serpent.line(seen)
+        check("floor ladder: any floor at the walls stops the wave, a bare hall gets it",
+            seen.none.wave_concrete == 0 and seen.none.wave_bare > 0, line)
+        check("floor ladder: concrete stops flyers only with Reinforced flooring",
+            seen.sealed.flyers_concrete == 0 and seen.reinforced.flyers_concrete == 0 and seen.none.flyers_concrete > 0
+                and seen.none.land == false, line)
+        check("floor ladder: flyers kept off concrete come down on the nearest bare floor instead",
+            seen.reinforced.flyers_moved > 0 and seen.reinforced.drop_y and seen.reinforced.drop_y >= 334, line)
+        check("floor ladder: refined concrete stops the wyrm only with Sealed flooring",
+            seen.sealed.wyrm_refined == false and seen.sealed.rise == true
+                and seen.reinforced.wyrm_refined == true and seen.reinforced.rise == false, line)
+    end
+end
+
+-- Digging in the Fulgora region brings a light pack (AWE's skitters, or
+-- small biters without it) and never a nest.
+local FULGORA = { x = 700, y = 0 }
+local function fulgora_dig(surface)
+    remote.call("diggy-dev", "set_setting", "diggy-dig-biter-chance", 1)
+    remote.call("diggy-dev", "set_setting", "diggy-dig-nest-chance", 0)
+    remote.call("diggy-v2", "open_blob", 1, FULGORA.x, FULGORA.y, 6)
+    clear(surface, FULGORA, 60)
+    t.fulgora_theme = remote.call("diggy-dev", "theme_wall", 1, FULGORA.x, FULGORA.y)
+    local rocks = surface.find_entities_filtered { position = FULGORA, radius = 12, type = "simple-entity", limit = 4 }
+    for _, r in pairs(rocks) do r.die() end
+    t.fulgora_dug = #rocks
+    remote.call("diggy-dev", "set_setting", "diggy-dig-biter-chance", 0.1)
+    remote.call("diggy-dev", "set_setting", "diggy-dig-nest-chance", 0.02)
+end
+
+local function fulgora_check(surface)
+    local units = surface.count_entities_filtered { position = FULGORA, radius = 60, force = "enemy", type = "unit" }
+    local nests = surface.count_entities_filtered { position = FULGORA, radius = 60, force = "enemy", type = "unit-spawner" }
+    check("digging in the Fulgora region brings a light pack, no nest", units > 0 and nests == 0 and t.fulgora_theme == "diggy-rock-fulgora",
+        serpent.line { units = units, nests = nests, dug = t.fulgora_dug, theme = t.fulgora_theme })
 end
 
 local function noise_state() return remote.call("diggy-v2", "noise_state", 1, 0, 0) end
@@ -251,8 +317,17 @@ script.on_event(defines.events.on_tick, function(e)
         check("digging opens floor", open_tiles(surface, 0, 0, 40) > t.open0, t.open0)
     elseif e.tick == 40 then
         if DEV then quiet("noise scenes", function() noise_scenes(surface) end) end
-    elseif e.tick == 50 then
-        if DEV and SPACE_AGE and remote.interfaces["awe"] then quiet("AWE scenes", function() awe_paving(surface) end) end
+    elseif e.tick >= 50 and e.tick <= 52 then
+        if DEV and SPACE_AGE and remote.interfaces["awe"] then quiet("AWE scenes " .. (e.tick - 49), function() awe_paving(surface, e.tick - 49) end) end
+    elseif e.tick == 60 then
+        if DEV and SPACE_AGE then quiet("Fulgora dig", function() fulgora_dig(surface) end) end
+        local techs = game.forces.player.technologies
+        check("Dig speed 1 needs Cave flooring", techs["diggy-dig-speed-1"].prerequisites["diggy-cave-flooring"] ~= nil, "")
+        if SPACE_AGE then
+            check("the first planet wall needs stone walls", techs["diggy-wall-tungsten"].prerequisites["stone-wall"] ~= nil, "")
+        end
+    elseif e.tick == 500 then
+        if DEV and SPACE_AGE then quiet("Fulgora check", function() fulgora_check(surface) end) end
     elseif e.tick == 700 then
         if DEV then
             local rubble = surface.count_entities_filtered { name = "diggy-rubble" }

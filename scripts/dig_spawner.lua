@@ -50,6 +50,19 @@ local function pack_bounds(depth, evolution)
     return min_pack, math.min(max_pack, 20)
 end
 
+-- A region whose pack comes from Alien Wildlife Enemies (tier.awe): asked
+-- once per load which regions AWE fields a wave in, like the noise director.
+local awe_waves
+local function awe_wave(region)
+    if not remote.interfaces["awe"] then return false end
+    awe_waves = awe_waves or {}
+    if awe_waves[region] == nil then
+        local has = remote.call("awe", "has", region)
+        awe_waves[region] = (has and has.wave) and true or false
+    end
+    return awe_waves[region]
+end
+
 local function spawn_units(surface, position, tier, seed, x, y, count_override)
     local depth = math.sqrt(position.x * position.x + position.y * position.y)
     local evolution = game.forces.enemy.get_evolution_factor(surface)
@@ -57,7 +70,11 @@ local function spawn_units(surface, position, tier, seed, x, y, count_override)
     local multiplier = settings.global["diggy-pack-size-multiplier"].value
     if not tier.biter then return end
     local count = math.max(1,
-        math.floor((count_override or hash.range(seed, x, y, S_COUNT, min_pack, max_pack)) * multiplier + 0.5))
+        math.floor((count_override or hash.range(seed, x, y, S_COUNT, min_pack, max_pack)) * multiplier * (tier.scale or 1) + 0.5))
+    if tier.awe and awe_wave(tier.awe) then
+        remote.call("awe", "wave", tier.awe, surface.index, position.x, position.y, count)
+        return
+    end
     for i = 1, count do
         local name = hash.roll(seed, x, y, S_TYPE + i * 100) < 0.7 and tier.biter or tier.spitter
         -- The dying cover entity still occupies its tile during the event, so
@@ -69,6 +86,7 @@ local function spawn_units(surface, position, tier, seed, x, y, count_override)
 end
 
 local function spawn_nest(surface, position, tier, seed, x, y)
+    if tier.no_nest then return spawn_units(surface, position, tier, seed, x, y) end
     if surface.count_entities_filtered {
             type = "unit-spawner", position = position, radius = NEST_CAP_RADIUS, limit = NEST_CAP,
         } >= NEST_CAP then

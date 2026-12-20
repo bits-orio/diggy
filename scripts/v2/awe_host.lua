@@ -10,6 +10,8 @@
 --       how = "wall": bare floor at the foot of a rock face (scripts/lib/emerge.lua);
 --       how = "ceiling": open floor (flyers drop from the dark)
 --   find_pool(surface_index, x, y, r) a water or lava pool near (x, y)
+--   sealed(surface_index, x, y, what) the floor ladder (scripts/lib/emerge.lua):
+--       "land" (flyers) or "rise" (crossings, storm-born wraiths)
 -- Also: the one-time suggestion to install AWE (Space Age games without it).
 local planets = require("scripts.planets")
 local emerge = require("scripts.lib.emerge")
@@ -29,7 +31,12 @@ function awe_host.too_shallow(surface, x, y)
     return planets.base(surface) == "nauvis" and x * x + y * y < 70 * 70
 end
 
+-- Blocked attacks move, they are not cancelled: a wave looks for a rock
+-- face out to WALL_REACH, however short AWE's own reach (the noise attacks'
+-- reach too, scripts/v2/noise.lua).
+local WALL_REACH = 160
 function awe_host.emerge_point(surface, near, how, min_r, max_r)
+    if how ~= "ceiling" then max_r = math.max(max_r or 24, WALL_REACH) end
     return emerge.point(surface, near, how, min_r, max_r)
 end
 
@@ -56,6 +63,7 @@ function awe_host.register(bus)
         too_shallow = surface_call(awe_host.too_shallow),
         emerge_point = surface_call(awe_host.emerge_point),
         find_pool = surface_call(world.find_pool),
+        sealed = surface_call(emerge.sealed),
     })
     bus.on(defines.events.on_player_created, suggest)
     bus.on(defines.events.on_player_joined_game, suggest)

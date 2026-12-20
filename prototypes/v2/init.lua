@@ -7,6 +7,7 @@ local FILES = {
     "lava2",
     "noise",
     "walls",
+    "flooring",
     "oasis",
     "ambience",
 }
