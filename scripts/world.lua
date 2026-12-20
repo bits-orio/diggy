@@ -291,10 +291,11 @@ function build_chunk(surface, area)
         end
     end
     for _, o in pairs(ores) do
+        local name = theme.starter[hash.range(seed, o[1], o[2], S_STARTER_ORE, 1, #theme.starter)]
         surface.create_entity {
-            name = theme.starter[hash.range(seed, o[1], o[2], S_STARTER_ORE, 1, #theme.starter)],
+            name = name,
             position = { o[1] + 0.5, o[2] + 0.5 },
-            amount = 160,
+            amount = ore_veins.starter_amount(surface, theme, name, 160),
         }
     end
     -- The starter pool comes stocked.

@@ -12,6 +12,13 @@ data:extend({
     {
         type = "bool-setting",
         setting_type = "startup",
+        name = "diggy-mixed-ore",
+        default_value = false,
+        order = "a-c",
+    },
+    {
+        type = "bool-setting",
+        setting_type = "startup",
         name = "diggy-planet-caves",
         default_value = true,
         order = "a-b",

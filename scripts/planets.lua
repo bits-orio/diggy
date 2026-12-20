@@ -18,11 +18,13 @@ planets.THEMES = {
         floor = { "volcanic-ash-flats", "volcanic-ash-light", "volcanic-cracks", "volcanic-smooth-stone", "volcanic-folds-flat", "volcanic-ash-dark" },
         starter = { "tungsten-ore", "calcite", "coal" },
         ores = {
-            { name = "tungsten-ore", seed = 2100, width = 0.05, min_depth = 24, base = 400, per_dist = 3 },
-            { name = "calcite", seed = 2200, width = 0.05, min_depth = 20, base = 500, per_dist = 3 },
-            { name = "coal", seed = 2300, width = 0.05, min_depth = 20, base = 400, per_dist = 2 },
+            { name = "tungsten-ore", control = "tungsten_ore", seed = 2100, width = 0.05, min_depth = 24, base = 400, per_dist = 3 },
+            { name = "calcite", control = "calcite", seed = 2200, width = 0.05, min_depth = 20, base = 500, per_dist = 3 },
+            { name = "coal", control = "vulcanus_coal", seed = 2300, width = 0.05, min_depth = 20, base = 400, per_dist = 2 },
         },
-        well = "sulfuric-acid-geyser",
+        -- The map sliders (autoplace controls) for this planet's resources
+        controls = { ["tungsten-ore"] = "tungsten_ore", calcite = "calcite", coal = "vulcanus_coal" },
+        well = "sulfuric-acid-geyser", well_control = "sulfuric_acid_geyser",
         -- Research triggers must stay reachable: mined finds on opened floor.
         finds = { { name = "big-volcanic-rock", chance = 0.01 }, { name = "huge-volcanic-rock", chance = 0.004 } },
         -- No small fauna on Vulcanus: a nest roll wakes a demolisher.
@@ -32,7 +34,8 @@ planets.THEMES = {
         wall = "diggy-rock-fulgora", pool = "oil-ocean-shallow",
         floor = { "fulgoran-dust", "fulgoran-sand", "fulgoran-rock", "fulgoran-dunes" },
         starter = { "scrap" },
-        ores = { { name = "scrap", seed = 2400, width = 0.07, min_depth = 20, base = 500, per_dist = 3 } },
+        ores = { { name = "scrap", control = "scrap", seed = 2400, width = 0.07, min_depth = 20, base = 500, per_dist = 3 } },
+        controls = { scrap = "scrap" },
         threats = {}, -- quiet until U4 sentinels
         finds = { { name = "fulgoran-ruin-vault", chance = 0.003, embed = true }, { name = "fulgoran-ruin-small", chance = 0.01 } },
     },
@@ -44,7 +47,8 @@ planets.THEMES = {
         },
         floor = { "midland-turquoise-bark", "midland-cracked-lichen", "lowland-olive-blubber", "midland-yellow-crust" },
         starter = { "stone" },
-        ores = { { name = "stone", seed = 2500, width = 0.05, min_depth = 20, base = 400, per_dist = 2 } },
+        ores = { { name = "stone", control = "gleba_stone", seed = 2500, width = 0.05, min_depth = 20, base = 400, per_dist = 2 } },
+        controls = { stone = "gleba_stone" },
         threats = {
             { biter = "small-wriggler-pentapod", spitter = "small-strafer-pentapod", worm = "gleba-spawner-small", nest1 = "gleba-spawner-small", nest2 = "gleba-spawner-small" },
             { biter = "medium-wriggler-pentapod", spitter = "medium-strafer-pentapod", worm = "gleba-spawner-small", nest1 = "gleba-spawner-small", nest2 = "gleba-spawner" },
@@ -59,7 +63,7 @@ planets.THEMES = {
         floor = { "snow-flat", "snow-patchy", "snow-crests", "snow-lumpy" },
         starter = { "stone" },
         ores = {},
-        well = "lithium-brine",
+        well = "lithium-brine", well_control = "lithium_brine",
         finds = { { name = "lithium-iceberg-big", chance = 0.008 } },
         -- Q3: no wandering fauna; nest rolls find a brood frozen in the ice.
         threats = { { nest1 = "biter-spawner", nest2 = "spitter-spawner", frozen = true } },

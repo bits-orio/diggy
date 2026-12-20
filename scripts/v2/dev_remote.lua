@@ -5,6 +5,7 @@ local caverns = require("scripts.caverns")
 local collapse = require("scripts.collapse")
 local chute = require("scripts.chute")
 local planets = require("scripts.planets")
+local ore_veins = require("scripts.ore_veins")
 
 local M = {}
 
@@ -45,6 +46,17 @@ function M.register()
         is_diggy = function(surface_index)
             return planets.is_diggy(game.surfaces[surface_index])
         end,
+        -- What digging a tile would uncover: { kind, name, amount } or nil
+        vein_at = function(surface_index, x, y)
+            local kind, name, amount = ore_veins.pick(game.surfaces[surface_index], x, y)
+            return kind and { kind = kind, name = name, amount = amount } or nil
+        end,
+        -- Test overrides: slider values per control name ({ ["iron-ore"] =
+        -- { frequency, size, richness } }, nil clears), mixed ore on/off (nil
+        -- follows the startup setting), and the planet-region layout.
+        ore_controls_test = function(t) storage.ore_controls_test = t end,
+        ore_mixed_test = function(on) storage.ore_mixed_test = on end,
+        set_layout = function(n) storage.region_layout = n end,
         open_chute = function(surface_index, x, y)
             return chute.open(game.surfaces[surface_index], { x = x, y = y }) ~= nil
         end,

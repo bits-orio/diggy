@@ -25,7 +25,7 @@ Difficulty is host-tunable from mod settings and most of it applies mid-game: wa
 
 ### Dig it out, hold it up
 
-- **Everything is rock.** The map is generated as solid stone and opened into caves at runtime. Only what you have revealed exists. Ore veins, sealed treasure chests and tunnels are computed from the map seed the moment a tile opens, and they get richer with depth.
+- **Everything is rock.** The map is generated as solid stone and opened into caves at runtime. Only what you have revealed exists. Ore veins, sealed treasure chests and tunnels are computed from the map seed the moment a tile opens, and they get richer with depth. The resource sliders on the map-creation screen shape the veins, and a startup setting mixes the ores tile by tile.
 - **Dig by hand or by force.** Mine the frontier wall, or break it with explosives, fire, vehicles and gunfire. Construction robots cannot deconstruct it, so opening ground is always a deliberate act.
 - **Caverns carve themselves.** A dig can breach a tunnel, sometimes ending in a room: an empty cave, a nest room guarded by worms, a hoard of chests, or a sanctuary with a safe pool. Kill the last guardian and the ancient ceiling starts a countdown.
 - **Cave-ins.** A ceiling cell's load is read live from what is around it, open floor minus nearby support. Remaining rock, walls, reactors and stone or concrete flooring brace it. Strain shows as warning triangles in ALT view, and every failing tile gets a countdown and an honest verdict. Buildings caught in a cave-in can be buried and dug back out (off by default).

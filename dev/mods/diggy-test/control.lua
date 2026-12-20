@@ -30,6 +30,8 @@ end
 -- 40-tile wall search: the biters must still come out of its rock face.
 -- A hall paved to its walls: nothing comes. Two noisy halls on one surface:
 -- one attack per gap, the second only after it.
+-- Counts and amounts in the ore window on seed 1, as Diggy 0.4.3 placed them
+local ORE_PRINT = "coal=382/1158384 copper-ore=567/1993429 crude-oil=40/7253605 iron-ore=850/4261251 stone=499/1439992 uranium-ore=243/717751"
 local HALL, PAVED, WET = { x = -150, y = 0 }, { x = -150, y = 220 }, { x = -150, y = 320 }
 local NOISY = { { x = 150, y = 0 }, { x = 150, y = 150 } }
 
@@ -76,6 +78,88 @@ local function noise_scenes(surface)
         clear(surface, c, 60)
     end
     t.attacks0 = remote.call("diggy-v2", "noise_state", 1, 0, 0).attacks
+end
+
+-- Ore veins (scripts/ore_veins.lua), read without digging: what each tile
+-- of a window would hold, under test slider values.
+local function scan(x1, y1, x2, y2)
+    local tiles, count, sum = {}, {}, {}
+    for x = x1, x2 do for y = y1, y2 do
+        local v = remote.call("diggy-dev", "vein_at", 1, x, y)
+        if v then
+            tiles[x .. "," .. y] = v
+            count[v.name] = (count[v.name] or 0) + 1
+            sum[v.name] = (sum[v.name] or 0) + v.amount
+        end
+    end end
+    return tiles, count, sum
+end
+
+local function ore_checks()
+    local W = { 200, 100, 280, 180 } -- Nauvis core, 220 to 330 tiles out: every ore and oil
+    local base, count, sum = scan(table.unpack(W))
+    local print = {}
+    for _, n in pairs({ "coal", "copper-ore", "crude-oil", "iron-ore", "stone", "uranium-ore" }) do
+        print[#print + 1] = n .. "=" .. (count[n] or 0) .. "/" .. (sum[n] or 0)
+    end
+    print = table.concat(print, " ")
+    check("default sliders give the veins Diggy always had", print == ORE_PRINT, print)
+
+    remote.call("diggy-dev", "ore_controls_test", { ["iron-ore"] = { frequency = 1, size = 1, richness = 2 },
+        ["crude-oil"] = { frequency = 1, size = 1, richness = 0.5 } })
+    local rich = scan(table.unpack(W))
+    local bad = 0
+    for k, v in pairs(base) do
+        local r = rich[k]
+        local want = v.name == "iron-ore" and math.floor(v.amount * 2) or v.name == "crude-oil" and math.floor(v.amount * 0.5) or v.amount
+        if not r or r.name ~= v.name or math.abs(r.amount - want) > 1 then bad = bad + 1 end
+    end
+    check("richness slider scales the amount, same tiles", bad == 0, bad .. " tiles differ")
+
+    remote.call("diggy-dev", "ore_controls_test", { ["iron-ore"] = { frequency = 1, size = 2, richness = 1 } })
+    local _, wide = scan(table.unpack(W))
+    local ratio = (wide["iron-ore"] or 0) / math.max(1, count["iron-ore"] or 0)
+    check("size slider widens the veins", ratio > 1.5 and ratio < 2.6, string.format("iron tiles x%.2f", ratio))
+
+    remote.call("diggy-dev", "ore_controls_test", { ["iron-ore"] = { frequency = 1, size = 0, richness = 1 },
+        ["crude-oil"] = { frequency = 3, size = 1, richness = 1 } })
+    local _, none = scan(table.unpack(W))
+    check("size none removes the ore; oil frequency adds fields", (none["iron-ore"] or 0) == 0
+        and (none["crude-oil"] or 0) > (count["crude-oil"] or 0), serpent.line(none))
+    remote.call("diggy-dev", "ore_controls_test", nil)
+
+    remote.call("diggy-dev", "ore_mixed_test", true)
+    local mixed = scan(table.unpack(W))
+    local same, kinds, neighbours = true, {}, 0
+    for k, v in pairs(base) do if v.kind == "ore" and not (mixed[k] and mixed[k].kind == "ore") then same = false end end
+    for k, v in pairs(mixed) do
+        if v.kind == "ore" then
+            kinds[v.name] = true
+            if not (base[k] and base[k].kind == "ore") then same = false end
+            local x, y = k:match("^(-?%d+),(-?%d+)$")
+            local right = mixed[(tonumber(x) + 1) .. "," .. y]
+            if right and right.kind == "ore" and right.name ~= v.name then neighbours = neighbours + 1 end
+        end
+    end
+    local n = 0
+    for _ in pairs(kinds) do n = n + 1 end
+    check("mixed ore: the same ore tiles, the ores side by side", same and n >= 5 and neighbours > 100,
+        tostring(same) .. " kinds=" .. n .. " mixed neighbours=" .. neighbours)
+    remote.call("diggy-dev", "ore_mixed_test", nil)
+
+    if SPACE_AGE then
+        -- A Diggy 0.4.0 map: the Nauvis core ends 57 to 87 tiles out, short of
+        -- oil (120) and uranium (250). The regions must carry both, or Oil and
+        -- Uranium processing can never be researched.
+        remote.call("diggy-dev", "set_layout", 1)
+        local _, east = scan(130, -20, 330, 20)
+        local _, south = scan(-20, 130, 20, 330)
+        remote.call("diggy-dev", "set_layout", 2)
+        check("a small-core map has crude oil and uranium in the regions",
+            (east["crude-oil"] or 0) + (south["crude-oil"] or 0) > 0 and (east["uranium-ore"] or 0) + (south["uranium-ore"] or 0) > 0
+                and (east["scrap"] or 0) > 0,
+            serpent.line { east = east, south = south })
+    end
 end
 
 local function noise_state() return remote.call("diggy-v2", "noise_state", 1, 0, 0) end
@@ -149,6 +233,8 @@ script.on_event(defines.events.on_tick, function(e)
             check("after the gap the other hall is attacked", s.attacks - t.attacks0 == 2 and s.last ~= t.first,
                 serpent.line(s) .. " first " .. tostring(t.first))
         end
+    elseif e.tick == 1350 then
+        if DEV then quiet("ore checks", ore_checks) end
     elseif e.tick == 1400 then
         log("DIGGY_TEST DONE")
         script.finish_test(failures == 0)

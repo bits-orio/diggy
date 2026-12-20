@@ -21,7 +21,7 @@ Join the Discord: https://discord.gg/tWz4FT74pH
 ### ⛏️ Dig the world out
 - 🌑 **Everything is rock.** Nauvis generates as out-of-map void, built into caves at runtime. Only the space you've revealed exists, so there are no spoilers waiting in the dark.
 - 🪓 **Dig by hand or by force.** Mine the frontier wall, or break it with explosives, fire, vehicles, and gunfire. Construction robots *cannot* deconstruct it, so digging is always a deliberate act. Tree-cover patches clear faster, but they burn.
-- 💎 **Ore veins materialize as you dig.** Resources are computed from the map seed at the moment a tile opens, not pre-placed. Veins fatten and richen with depth, and the first exposure of each ore announces to your team.
+- 💎 **Ore veins materialize as you dig.** Resources are computed from the map seed at the moment a tile opens, not pre-placed. Veins fatten and richen with depth, and the first exposure of each ore announces to your team. The resource sliders on the map-creation screen (frequency, size, richness) shape them; all at 100% gives Diggy's own balance. The startup setting "Mixed ore veins" mixes the ores tile by tile.
 - 🎁 **Sealed treasure.** Loot chests are buried in the rock at fixed, seed-keyed spots, and their contents scale with how deep you found them.
 
 ### 🕳️ Caverns
@@ -41,7 +41,7 @@ Join the Discord: https://discord.gg/tWz4FT74pH
 - 🏗️ **Support struts.** Six tiers that extend the reach of *every* wall and reactor the instant a tier completes, so pillars can stand further apart.
 
 ### 🪐 Space Age *(optional)*
-- **One surface, four planets.** On a new map the ground beyond a Nauvis core that reaches 400 to 500 tiles from spawn is Fulgora (east), Gleba (south), Vulcanus (west) and Aquilo (north). Borders wander and fray, and each region has its own rock, floor, liquid, ore, finds and sound.
+- **One surface, four planets.** On a new map the ground beyond a Nauvis core that reaches 400 to 500 tiles from spawn is Fulgora (east), Gleba (south), Vulcanus (west) and Aquilo (north). Borders wander and fray, and each region has its own rock, floor, liquid, ore, finds and sound. Nauvis's crude oil (where a region has no wells of its own) and uranium reach into the regions too.
 - **Planet caves.** Vulcanus, Fulgora, Gleba and Aquilo are Diggy worlds when you visit them. Startup setting "Space Age planets as caves" turns this off.
 - **Rocket chute.** A rocket silo can only be placed inside a rocket chute: a 19x19 animated structure that cuts the ceiling open round a 13x13 opening, braced by rock anchors. Its research is a prerequisite of the rocket silo. It passes items and beacon effects to the silo, and a launch shakes the cave.
 - **Noise.** Machines and digging make noise per 48x48 zone. A zone that stays loud draws an attack out of the nearest rock face at the loudest machine. Each surface gets at most one attack per 90 seconds (map setting "Seconds between noise attacks"), aimed at the zone heard best, so a big base is attacked harder, not more often. Attackers come out on bare floor only: pave a gallery up to its walls with stone path or concrete and nothing comes out there. Efficiency modules lower the noise, speed modules raise it, three Acoustic dampening researches take 20% each. A small meter shows the noise where you stand; rings on each machine show its loudness if you turn on "Show noise ripples on machines" (per player, off by default).
