@@ -128,6 +128,22 @@ local function ore_checks()
         and (none["crude-oil"] or 0) > (count["crude-oil"] or 0), serpent.line(none))
     remote.call("diggy-dev", "ore_controls_test", nil)
 
+    -- A Nauvis copy with the same seed but other sliders of its own: the
+    -- sliders come from the map's own Nauvis, so every tile still matches.
+    -- (Real MTS teams carry the map's sliders anyway: dev/run-mts.sh.)
+    local mgs = game.surfaces.nauvis.map_gen_settings
+    mgs.autoplace_controls = mgs.autoplace_controls or {}
+    mgs.autoplace_controls["iron-ore"] = { frequency = 1, size = 1, richness = 3 }
+    local team = game.create_surface("team-2-nauvis", mgs)
+    local differ, compared = 0, 0
+    for x = W[1], W[1] + 40 do for y = W[2], W[2] + 40 do
+        local a, b = remote.call("diggy-dev", "vein_at", 1, x, y), remote.call("diggy-dev", "vein_at", team.index, x, y)
+        compared = compared + 1
+        if (a and a.name) ~= (b and b.name) or (a and a.amount) ~= (b and b.amount) then differ = differ + 1 end
+    end end
+    game.delete_surface(team)
+    check("a team world gets the same veins and wells, tile for tile", differ == 0, differ .. " of " .. compared .. " differ")
+
     remote.call("diggy-dev", "ore_mixed_test", true)
     local mixed = scan(table.unpack(W))
     local same, kinds, neighbours = true, {}, 0

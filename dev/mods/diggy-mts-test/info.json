@@ -1,0 +1,9 @@
+{
+  "name": "diggy-mts-test",
+  "version": "0.1.0",
+  "title": "Diggy MTS test (dev only)",
+  "author": "bits-orio",
+  "factorio_version": "2.1",
+  "description": "Dev-only driver behind dev/run-mts.sh: Diggy under Multi-Team Support with real teams.",
+  "dependencies": ["diggy", "multi-team-support"]
+}
