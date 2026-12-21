@@ -305,6 +305,8 @@ local function close_sweep()
                     color = { 1, 0.35, 0.25 }, scale = 1.5, alignment = "center", time_to_live = 180 }
                 s.next_at[si] = game.tick + gap_ticks()
                 s.attacks, s.last_attack = (s.attacks or 0) + 1, key
+                s.attacks_by = s.attacks_by or {}
+                s.attacks_by[si] = (s.attacks_by[si] or 0) + 1
             end
         end
         s.attention[key] = 0
@@ -461,6 +463,7 @@ function noise.register(bus)
         local key = chunk_key(surface_index, x, y)
         return { level = s.level[key] or 0, attention = s.attention[key] or 0, machines = #s.list,
             key = key, attacks = s.attacks or 0, last = s.last_attack,
+            attacks_here = s.attacks_by and s.attacks_by[surface_index] or 0,
             wait = math.max(0, (s.next_at and s.next_at[surface_index] or 0) - game.tick) }
     end)
 end
