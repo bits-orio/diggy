@@ -1,9 +1,9 @@
 {
   "name": "diggy",
-  "version": "0.4.3",
+  "version": "0.5.0",
   "title": "Diggy",
   "author": "bits-orio",
-  "description": "The world is solid rock. Dig it out, support your ceilings, and grow a factory in the caves you carve — collapses bury the careless. A standalone reimagining of RedMew's Diggy scenario, with first-class Multi-Team Support integration.",
+  "description": "The world is solid rock. Dig it out, support your ceilings, and grow a factory in the caves you carve. Collapses bury the careless. A standalone reimagining of RedMew's Diggy scenario, with first-class Multi-Team Support integration.",
   "homepage": "https://github.com/bits-orio/diggy",
   "factorio_version": "2.1",
   "dependencies": [
@@ -11,6 +11,6 @@
     "? multi-team-support >= 0.4.47",
     "? open-discord-bridge",
     "? space-age",
-    "? alien-wildlife-enemies"
+    "? alien-wildlife-enemies >= 0.2.0"
   ]
 }

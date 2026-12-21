@@ -1,4 +1,20 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.5.0
+Date: 2026-12-20
+  Features:
+    - Ore veins follow the map's resource sliders (frequency, size and richness of iron, copper, coal, stone, uranium and crude oil). All at 100% gives the same veins as before.
+    - New startup setting "Mixed ore veins": every vein tile holds a random pick of the ores that reach it at that depth.
+    - Floors keep attackers out, one step more per floor, and their ceiling support is unchanged. Stone path, concrete and refined concrete close the rock walls they reach to attackers on foot. With Alien Wildlife Enemies, concrete also keeps flyers off after the new Reinforced flooring research, and refined concrete stops anything breaking out of the ground after the new Sealed flooring research.
+    - New research Cave flooring (red science, needed for Dig speed 1), and tooltips on stone brick, concrete and refined concrete, explain what floors do in the cave.
+  Changes:
+    - Crude oil wells yield three times as much: 96% at 120 tiles from spawn, rising with distance. Wells already uncovered keep their yield.
+    - Digging in the Fulgora region releases light packs and never nests: the scrap skitters of Alien Wildlife Enemies, or small biters without it.
+    - An attack blocked by floor comes out of the nearest open rock face instead, for the waves of Alien Wildlife Enemies too.
+    - The Tungsten walls research needs Stone walls, so no pillar tier can be skipped.
+    - Alien Wildlife Enemies, when installed, must be 0.2.0 or newer.
+  Bugfixes:
+    - On Space Age maps started with Diggy 0.4.0, crude oil and uranium could not be found anywhere on Nauvis, so Oil processing and Uranium processing could not be researched. The Fulgora and Gleba regions on Nauvis now hold crude oil, and every region holds uranium.
+---------------------------------------------------------------------------------------------------
 Version: 0.4.3
 Date: 2026-12-19
   Bugfixes:
