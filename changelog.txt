@@ -1,4 +1,9 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.5.2
+Date: 2026-12-23
+  Features:
+    - New startup setting "Planet recipes on Nauvis" (on by default): everything that only Vulcanus, Fulgora, Gleba or Aquilo could craft (the foundry, the recycler, the biochamber, their science packs and more) can be crafted on Nauvis too, where the cave's planet regions hold those planets' resources. Space-only recipes stay in space.
+---------------------------------------------------------------------------------------------------
 Version: 0.5.1
 Date: 2026-12-23
   Bugfixes:
