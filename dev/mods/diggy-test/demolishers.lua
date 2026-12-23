@@ -4,7 +4,8 @@
 --   step 1: rocks killed by the enemy force open the rock but wake nothing
 --   step 2: a player's dig on a nest roll wakes one demolisher with a home
 --   step 3: more digs near it wake no second one
---   step 4: a new Vulcanus surface has no map-gen territories, and the save
+--   step 4: a new Vulcanus surface has no map-gen territories
+--   final:  the demolisher broke no rock while it patrolled, and the save
 --           repair removes a roaming demolisher and a map-style territory
 local M = {}
 local s = {}
@@ -71,6 +72,7 @@ local function step3(surface, check)
         near(surface, s.c, 200) == 1 and home ~= nil and #home.get_chunks() <= 9,
         serpent.line { dug = s.player_dug, units = near(surface, s.c, 200), chunks = home and #home.get_chunks() })
     s.more_dug = dig(surface, s.c, 30)
+    s.watch = true
 end
 
 local function step4(surface, check)
@@ -83,7 +85,18 @@ local function step4(surface, check)
     local vulcanus = game.planets.vulcanus.surface or game.planets.vulcanus.create_surface()
     check("demolishers: a new Vulcanus has no map-gen territories", vulcanus.map_gen_settings.territory_settings == nil,
         serpent.line(vulcanus.map_gen_settings.territory_settings))
-    -- An old save: a roaming demolisher and one guarding a territory
+end
+
+-- From step 3 on: rock an enemy kills near the woken demolisher.
+function M.on_rock_died(event)
+    if not (s.watch and event.force and event.force.name == "enemy") then return end
+    local p = event.entity.position
+    if (p.x - s.c.x) ^ 2 + (p.y - s.c.y) ^ 2 < 200 * 200 then s.crushed = (s.crushed or 0) + 1 end
+end
+
+-- An old save: a roaming demolisher and one guarding a territory, next to
+-- the one woken in step 2.
+local function repair(surface, check)
     surface.request_to_generate_chunks(s.c, 3)
     surface.force_generate_chunk_requests()
     surface.create_entity { name = "small-demolisher", position = { s.c.x + 60, s.c.y }, force = "enemy" }
@@ -92,6 +105,17 @@ local function step4(surface, check)
     local removed = remote.call("diggy-dev", "heal_demolishers")
     check("demolishers: the save repair removes them all", removed == 3 and #surface.get_segmented_units() == 0
         and #surface.get_territories() == 0, serpent.line { removed = removed, left = #surface.get_segmented_units() })
+end
+
+-- Hundreds of ticks after step 3: the demolisher patrolled its home, rock
+-- all round it, and broke none.
+function M.final(surface, check)
+    if not s.c then return end
+    local head = surface.get_segmented_units()[1]
+    local p = head and head.get_body_nodes()[1]
+    check("demolishers: a demolisher breaks no rock", s.watch and (s.crushed or 0) == 0 and p ~= nil,
+        serpent.line { crushed = s.crushed, head = p, from = s.c })
+    repair(surface, check)
 end
 
 M.steps = { step1, step2, step3, step4 }

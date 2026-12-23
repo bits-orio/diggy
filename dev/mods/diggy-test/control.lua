@@ -278,6 +278,8 @@ local function quiet(name, fn)
     check(name, ok, err)
 end
 
+script.on_event(defines.events.on_entity_died, demolishers.on_rock_died, { { filter = "type", type = "simple-entity" } })
+
 script.on_event(defines.events.on_tick, function(e)
     local surface = game.surfaces.nauvis
     -- Both noisy halls stay loud (a sweep closes every few ticks on this map)
@@ -330,6 +332,8 @@ script.on_event(defines.events.on_tick, function(e)
     elseif e.tick >= 70 and e.tick <= 100 and e.tick % 10 == 0 then
         local step = demolishers.steps[e.tick / 10 - 6]
         if DEV and SPACE_AGE then quiet("demolishers step " .. (e.tick / 10 - 6), function() step(surface, check) end) end
+    elseif e.tick == 650 then
+        if DEV and SPACE_AGE then quiet("demolishers final", function() demolishers.final(surface, check) end) end
     elseif e.tick == 500 then
         if DEV and SPACE_AGE then quiet("Fulgora check", function() fulgora_check(surface) end) end
     elseif e.tick == 700 then
