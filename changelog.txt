@@ -1,4 +1,13 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.5.1
+Date: 2026-12-23
+  Bugfixes:
+    - Demolishers no longer break the cave's rock. Digging is the players' work.
+    - Enemies no longer breed in the caves. Rock crushed or chewed by enemies (demolishers, pentapods, biters) opens the cave as before, without waking new enemies, starting caverns or making noise.
+    - A demolisher woken by digging stays in a small home around its dig, and no second one wakes within 128 tiles of it.
+    - Vulcanus caves no longer generate the planet's own demolisher territories.
+    - Updating removes demolishers roaming a cave, and the planet's own territories, from existing maps once.
+---------------------------------------------------------------------------------------------------
 Version: 0.5.0
 Date: 2026-12-20
   Features:
