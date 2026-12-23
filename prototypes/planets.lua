@@ -44,6 +44,9 @@ for _, r in pairs(ROCKS) do
         mgs.autoplace_settings.entity = { settings = {}, treat_missing_as_default = false }
         mgs.autoplace_settings.decorative = { settings = {}, treat_missing_as_default = false }
         mgs.cliff_settings = { name = "cliff", cliff_elevation_0 = 1024, cliff_elevation_interval = 10, richness = 0 }
+        -- Hostiles come only from digging: no demolisher territories
+        -- (scripts/demolishers.lua wakes demolishers with their own homes).
+        mgs.territory_settings = nil
     end
 end
 

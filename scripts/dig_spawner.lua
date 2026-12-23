@@ -9,6 +9,7 @@ local planets = require("scripts.planets")
 local world_module
 local function require_world() return world_module end
 local ice = require("scripts.ice")
+local demolishers = require("scripts.demolishers")
 local function require_ice_freeze(nest) ice.freeze(nest) end
 
 local dig_spawner = {}
@@ -85,6 +86,25 @@ local function spawn_units(surface, position, tier, seed, x, y, count_override)
     end
 end
 
+-- A demolisher needs room: it wakes in a chamber it breaks open around the
+-- dig (The Cave's envelope idea), then patrols its home (scripts/demolishers).
+-- None wakes while another is near: the roll passes quietly.
+local function wake_demolisher(surface, position, name, x, y)
+    if not demolishers.can_wake(surface, position) then return end
+    local world = require_world()
+    local carved = {}
+    for dx = -6, 6 do
+        for dy = -6, 6 do
+            if dx * dx + dy * dy <= 36 and world.carve_tile(surface, x + dx, y + dy, nil, true) then
+                carved[#carved + 1] = { x + dx, y + dy }
+            end
+        end
+    end
+    world.advance_frontier(surface, carved)
+    surface.create_entity { name = "big-explosion", position = position }
+    demolishers.wake(surface, position, name)
+end
+
 local function spawn_nest(surface, position, tier, seed, x, y)
     if tier.no_nest then return spawn_units(surface, position, tier, seed, x, y) end
     if surface.count_entities_filtered {
@@ -93,23 +113,9 @@ local function spawn_nest(surface, position, tier, seed, x, y)
         return spawn_units(surface, position, tier, seed, x, y)
     end
     local name = hash.roll(seed, x, y, S_NEST_KIND) < 0.6 and (tier.nest1 or "biter-spawner") or (tier.nest2 or "spitter-spawner")
-    -- A demolisher needs room: it wakes in a chamber it breaks open
-    -- around the dig (The Cave's envelope idea), then bores on.
     local proto = prototypes.entity[name]
     if proto and proto.type == "segmented-unit" then
-        local world = require_world()
-        local carved = {}
-        for dx = -6, 6 do
-            for dy = -6, 6 do
-                if dx * dx + dy * dy <= 36 and world.carve_tile(surface, x + dx, y + dy, nil, true) then
-                    carved[#carved + 1] = { x + dx, y + dy }
-                end
-            end
-        end
-        world.advance_frontier(surface, carved)
-        surface.create_entity { name = "big-explosion", position = position }
-        surface.create_entity { name = name, position = position, force = "enemy" }
-        return
+        return wake_demolisher(surface, position, name, x, y)
     end
     -- A spawner needs open space; in a tight tunnel fall back to a worm, and
     -- failing even that, to units.

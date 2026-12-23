@@ -3,6 +3,7 @@
 local SPACE_AGE = script.active_mods["space-age"] ~= nil
 local DEV = true
 local failures, t = 0, {}
+local demolishers = require("demolishers")
 
 local function check(name, ok, why)
     if ok then log("DIGGY_TEST PASS " .. name)
@@ -326,6 +327,9 @@ script.on_event(defines.events.on_tick, function(e)
         if SPACE_AGE then
             check("the first planet wall needs stone walls", techs["diggy-wall-tungsten"].prerequisites["stone-wall"] ~= nil, "")
         end
+    elseif e.tick >= 70 and e.tick <= 100 and e.tick % 10 == 0 then
+        local step = demolishers.steps[e.tick / 10 - 6]
+        if DEV and SPACE_AGE then quiet("demolishers step " .. (e.tick / 10 - 6), function() step(surface, check) end) end
     elseif e.tick == 500 then
         if DEV and SPACE_AGE then quiet("Fulgora check", function() fulgora_check(surface) end) end
     elseif e.tick == 700 then

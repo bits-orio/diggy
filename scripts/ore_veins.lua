@@ -285,8 +285,11 @@ function place_find(surface, theme, x, y, seed)
 end
 ore_veins.place_find = place_find
 
+-- Ore an enemy uncovers is placed all the same, without a notice to the team
+-- (a demolisher crushing its home would fill the chat).
 function ore_veins.on_dig(dig)
-    ore_veins.materialize(dig.surface, math.floor(dig.position.x), math.floor(dig.position.y), dig.force)
+    local notify = not dig.hostile and dig.force or nil
+    ore_veins.materialize(dig.surface, math.floor(dig.position.x), math.floor(dig.position.y), notify)
 end
 
 return ore_veins

@@ -30,6 +30,7 @@ local install_guard = require("scripts.install_guard")
 local admin_kit = require("scripts.admin_kit")
 local sim = require("scripts.sim")
 local planets = require("scripts.planets")
+local demolishers = require("scripts.demolishers")
 
 -- No crashed spaceship in a cave: disable freeplay's crash site and intro.
 -- (Mods init before the freeplay scenario reads these flags.)
@@ -79,6 +80,7 @@ script.on_init(function()
         world.on_init()
     end
     dig_spawner.apply_expansion_setting()
+    demolishers.on_init()
     bus.run_init()
 end)
 
@@ -108,6 +110,8 @@ end
 
 script.on_configuration_changed(function()
     adopt_old_save()
+    local demolishers_removed = demolishers.heal_save()
+    if demolishers_removed > 0 then game.print({ "diggy.demolishers-healed", demolishers_removed }) end
     if not storage.pending_collapses then collapse.on_init() end
     -- ADR 0008: the stress ledger is gone; clear dead state from old saves.
     storage.stress = nil
@@ -206,7 +210,12 @@ local function on_dig(event)
     if not force and event.player_index then
         force = game.get_player(event.player_index).force
     end
-    if not force or force.name == "neutral" or force.name == "enemy" then
+    -- An enemy opened the rock: a biter chewing a wall, a demolisher crushing
+    -- through. The tile opens like any dig, but it rolls nothing that adds
+    -- enemies or calls them: each new one would dig in turn and the cave would
+    -- breed hostiles by itself (Diggy 0.5.0's demolisher swarm).
+    local hostile = force ~= nil and force.name == "enemy"
+    if not force or force.name == "neutral" or hostile then
         -- Player-less digs (fire, biters chewing the wall): attribute to the
         -- surface's owning team under MTS, the player force standalone.
         force = mts.surface_owner_force(entity.surface)
@@ -217,6 +226,7 @@ local function on_dig(event)
         name = entity.name,
         force = force,
         player_index = event.player_index,
+        hostile = hostile,
     }
     -- The cover entity is leaving the world (the engine removes it after
     -- this event resolves — the mirror must not wait for that).
@@ -234,12 +244,14 @@ local function on_dig(event)
     world.on_dig(dig) -- stress + frontier advance
     ore_veins.on_dig(dig)
     treasure.on_dig(dig)
-    dig_spawner.on_dig(dig)
-    threats.on_dig(dig)
-    caverns.on_dig(dig)
+    if not dig.hostile then
+        dig_spawner.on_dig(dig)
+        threats.on_dig(dig)
+        caverns.on_dig(dig)
+    end
     charting.on_dig(dig)
     skylights.on_dig(dig.surface, dig.position.x, dig.position.y)
-    noise.on_dig(dig.surface, dig.position)
+    if not dig.hostile then noise.on_dig(dig.surface, dig.position) end
     -- Geometry changed: re-evaluate stress around the dig (after the
     -- frontier advance and any carving, so the world is current).
     collapse.evaluate_around(dig.surface, dig.position, nil, dig.player_index)
@@ -337,6 +349,11 @@ local function on_tiles_changed(surface, tiles, player_index)
         collapse.evaluate_around(surface, t.position, 3, player_index)
     end
 end
+-- Planet surfaces made from now on (an MTS team reaching Vulcanus) never
+-- generate demolisher territories.
+bus.on(defines.events.on_surface_created, function(event)
+    demolishers.tame_surface(game.surfaces[event.surface_index])
+end)
 bus.on(defines.events.on_player_built_tile, function(event)
     on_tiles_changed(game.surfaces[event.surface_index], event.tiles, event.player_index)
 end)

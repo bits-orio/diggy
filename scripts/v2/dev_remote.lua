@@ -6,6 +6,7 @@ local collapse = require("scripts.collapse")
 local chute = require("scripts.chute")
 local planets = require("scripts.planets")
 local ore_veins = require("scripts.ore_veins")
+local demolishers = require("scripts.demolishers")
 
 local M = {}
 
@@ -57,6 +58,11 @@ function M.register()
         ore_controls_test = function(t) storage.ore_controls_test = t end,
         ore_mixed_test = function(on) storage.ore_mixed_test = on end,
         set_layout = function(n) storage.region_layout = n end,
+        -- Run the once-per-save demolisher repair again (as on an old save).
+        heal_demolishers = function()
+            storage.demolishers_healed = nil
+            return demolishers.heal_save()
+        end,
         open_chute = function(surface_index, x, y)
             return chute.open(game.surfaces[surface_index], { x = x, y = y }) ~= nil
         end,
