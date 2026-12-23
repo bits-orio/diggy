@@ -5,6 +5,7 @@ local DEV = true
 local failures, t = 0, {}
 local demolishers = require("demolishers")
 local gleba = require("gleba")
+local planet_recipes = require("planet_recipes")
 
 local function check(name, ok, why)
     if ok then log("DIGGY_TEST PASS " .. name)
@@ -336,6 +337,8 @@ script.on_event(defines.events.on_tick, function(e)
     elseif e.tick >= 70 and e.tick <= 100 and e.tick % 10 == 0 then
         local step = demolishers.steps[e.tick / 10 - 6]
         if DEV and SPACE_AGE then quiet("demolishers step " .. (e.tick / 10 - 6), function() step(surface, check) end) end
+    elseif e.tick == 120 then
+        if SPACE_AGE then quiet("planet recipes setup", function() planet_recipes.setup(surface, check) end) end
     elseif e.tick == 110 then
         if DEV and SPACE_AGE then quiet("gleba setup", function() gleba.setup(surface, check) end) end
     elseif e.tick == 640 then

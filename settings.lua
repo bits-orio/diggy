@@ -23,6 +23,13 @@ data:extend({
         default_value = true,
         order = "a-b",
     },
+    {
+        type = "bool-setting",
+        setting_type = "startup",
+        name = "diggy-planet-recipes-on-nauvis",
+        default_value = true,
+        order = "a-b-b",
+    },
     -- Runtime: difficulty knobs, host-tunable mid-game.
     {
         type = "double-setting",
