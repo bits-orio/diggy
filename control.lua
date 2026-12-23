@@ -111,7 +111,10 @@ end
 script.on_configuration_changed(function()
     adopt_old_save()
     local demolishers_removed = demolishers.heal_save()
-    if demolishers_removed > 0 then game.print({ "diggy.demolishers-healed", demolishers_removed }) end
+    if demolishers_removed > 0 then
+        game.print({ "diggy.demolishers-healed", demolishers_removed })
+        log("[DIGGY] removed " .. demolishers_removed .. " roaming demolishers and the planets' own territories")
+    end
     if not storage.pending_collapses then collapse.on_init() end
     -- ADR 0008: the stress ledger is gone; clear dead state from old saves.
     storage.stress = nil
