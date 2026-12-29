@@ -20,7 +20,7 @@ local OFFSET = -26   -- chute centre relative to the player (north)
 
 local function carve(surface, tiles)
     for _, t in pairs(tiles) do
-        world.carve_tile(surface, t[1], t[2], game.forces.player, true)
+        world.carve_tile(surface, t[1], t[2], true)
         local tile = surface.get_tile(t[1], t[2])
         if tile.valid and tile.collides_with("water_tile") then
             surface.set_tiles({ { name = "dirt-5", position = t } })

@@ -15,7 +15,7 @@
 --     builds them from oasis.guard_plan; they are ordinary enemies).
 --
 --   oasis.build(surface, cx, cy, radius, seed)   called by caverns for sanctuaries
---   oasis.carve(world, surface, cx, cy, radius, force)   bulk carve of the hall
+--   oasis.carve(world, surface, cx, cy, radius)   bulk carve of the hall
 --   oasis.tier(cx, cy), oasis.radius(seed, cx, cy), oasis.fits(...), oasis.guard_plan(...)
 -- Filming scenes live in oasis_demo.lua.
 local hash = require("scripts.lib.hash")
@@ -130,14 +130,14 @@ end
 -- Bulk carve of the hall: one entity query instead of one per tile, chunks
 -- woken first. Returns the rim tiles (for the frontier) and the number of
 -- tiles that were void. The floor itself is laid by build().
-function oasis.carve(world, surface, cx, cy, radius, force)
+function oasis.carve(world, surface, cx, cy, radius)
     local prof = helpers.create_profiler()
     local r2 = radius * radius
     for kx = math.floor((cx - radius) / 32), math.floor((cx + radius) / 32) do
         for ky = math.floor((cy - radius) / 32), math.floor((cy + radius) / 32) do
             local nx = math.max(kx * 32, math.min(cx, kx * 32 + 31))
             local ny = math.max(ky * 32, math.min(cy, ky * 32 + 31))
-            if (nx - cx) ^ 2 + (ny - cy) ^ 2 <= r2 then world.carve_tile(surface, nx, ny, force, true) end
+            if (nx - cx) ^ 2 + (ny - cy) ^ 2 <= r2 then world.carve_tile(surface, nx, ny, true) end
         end
     end
     local voids = surface.count_tiles_filtered { position = { cx + 0.5, cy + 0.5 }, radius = radius, name = "out-of-map" }

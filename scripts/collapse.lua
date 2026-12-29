@@ -95,11 +95,29 @@ local function mask_for(radius)
 end
 local BASE_MASK = mask_for(BASE_RADIUS)
 
--- The base mask flattened for the hot loop (oy outer, ox inner).
+-- A cell is 2x2 tiles, but the disc mask is centred on tiles. Centred on the
+-- cell's top-left tile (the old way) the cell leaned half a tile north-west,
+-- so the same room rotated a quarter turn sampled different points and read
+-- different stress (a wall layout held one way and collapsed turned 90
+-- degrees). A cell's value is now the mean of the mask centred on each of its
+-- four tiles: the kernel is centred on the cell and rotation-invariant.
+-- Offsets run -BASE_RADIUS .. BASE_RADIUS + 1 (10 tiles) from the anchor.
+local WIN = 2 * BASE_RADIUS + 2
+local function cell_kernel(value_of, ox, oy)
+    local sum = 0
+    for a = 0, 1 do
+        for b = 0, 1 do
+            sum = sum + value_of((ox - a) * (ox - a) + (oy - b) * (oy - b))
+        end
+    end
+    return sum / 4
+end
+
+-- The base kernel flattened for the hot loop (oy outer, ox inner).
 local BASE_W = {}
-for oy = -BASE_RADIUS, BASE_RADIUS do
-    for ox = -BASE_RADIUS, BASE_RADIUS do
-        BASE_W[#BASE_W + 1] = BASE_MASK.value_of(ox * ox + oy * oy)
+for oy = -BASE_RADIUS, BASE_RADIUS + 1 do
+    for ox = -BASE_RADIUS, BASE_RADIUS + 1 do
+        BASE_W[#BASE_W + 1] = cell_kernel(BASE_MASK.value_of, ox, oy)
     end
 end
 
@@ -123,7 +141,7 @@ local function lut_for(reach)
         lut = {}
         for dx = -12, 12 do
             for dy = -12, 12 do
-                lut[(dx + 12) * 25 + dy + 13] = scale * mask.value_of(dx * dx + dy * dy)
+                lut[(dx + 12) * 25 + dy + 13] = scale * cell_kernel(mask.value_of, -dx, -dy)
             end
         end
         REACH_LUT[reach] = lut
@@ -204,14 +222,14 @@ end
 local wall_scratch = {}
 local window = {}
 -- Window indices of the cell's own 2x2 tiles (ox, oy in {0, 1}).
-local OWN = { 41, 42, 50, 51 }
+local OWN = { 45, 46, 55, 56 }
 
 function collapse.compute_cell(surface, cx, cy)
     -- One pass over the base mask via the mirror window: open-floor load and
     -- rock-grade support (strength 2, base reach — same disc, so it folds in).
     mirror.fill_window(surface, cx, cy, window)
     local load_w, rock_w = 0, 0
-    for i = 1, 81 do
+    for i = 1, WIN * WIN do
         local w = BASE_W[i]
         if w > 0 then
             local v = window[i]
@@ -427,16 +445,16 @@ mirror.on_tile_change(function(surface_index, x, y, old, new)
     local d_rock = (new >= 8 and 1 or 0) - (old >= 8 and 1 or 0)
     if d_open ~= 0 or d_rock ~= 0 then
         local amount = LOAD * d_open - 8 * d_rock
-        -- First EVEN anchor at or inside the mask bound (never outside: the
-        -- LUT has no entries past it).
-        for cx = (x - 4) + ((x - 4) % 2), x + 4, 2 do
+        -- First EVEN anchor whose kernel reaches the tile (anchors run from
+        -- 5 tiles west/north to 4 east/south of it: never outside the kernel).
+        for cx = (x - 5) + ((x - 5) % 2), x + 4, 2 do
             local col = sx[cx]
             if col then
-                local oxi = (x - cx) + 5 -- BASE_W is (oy+4)*9 + ox + 5
-                for cy = (y - 4) + ((y - 4) % 2), y + 4, 2 do
+                local oxi = (x - cx) + 5 -- BASE_W is (oy+4)*10 + ox + 5
+                for cy = (y - 5) + ((y - 5) % 2), y + 4, 2 do
                     local v = col[cy]
                     if v then
-                        local w = BASE_W[(y - cy + 4) * 9 + oxi]
+                        local w = BASE_W[(y - cy + 4) * WIN + oxi]
                         if w > 0 then col[cy] = v + amount * w end
                     end
                 end

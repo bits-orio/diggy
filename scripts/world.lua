@@ -11,6 +11,7 @@ local planets = require("scripts.planets")
 local pools = require("scripts.lib.pools")
 local lava2 = require("scripts.v2.lava2")
 local regrowth = require("scripts.regrowth")
+local ore_visibility = require("scripts.ore_visibility")
 
 local world = {}
 
@@ -30,10 +31,7 @@ local function floor_tile(seed, x, y, surface)
     return "dirt-" .. hash.range(seed, x, y, S_FLOOR, 1, 7)
 end
 
-local function pool_tile(surface, x, y)
-    local t = planets.theme(surface, x, y)
-    return t and t.pool or "water"
-end
+local pool_tile = planets.pool
 
 local function is_water_spot(seed, x, y)
     return Simplex.d2(x * WATER.scale, y * WATER.scale, seed + WATER.seed) > WATER.threshold
@@ -142,7 +140,7 @@ end
 -- Returns true only when the tile transitioned void -> floor (the caller
 -- charges ceiling debt per OPENED tile exactly once; already-open overlap
 -- tiles paid their +1 when they were first dug or carved).
-function world.carve_tile(surface, x, y, force, skip_vein)
+function world.carve_tile(surface, x, y, skip_vein)
     ensure_chunk(surface, x, y)
     for _, entity in pairs(surface.find_entities_filtered {
         name = planets.wall_names(),
@@ -162,7 +160,7 @@ function world.carve_tile(surface, x, y, force, skip_vein)
     surface.set_tiles({ { name = floor, position = { x, y } } })
     mirror.set_floor(surface, x, y, floor)
     if not skip_vein then
-        ore_veins.materialize(surface, x, y, force)
+        ore_veins.materialize(surface, x, y)
     end
     return true
 end
@@ -297,6 +295,7 @@ function build_chunk(surface, area)
             position = { o[1] + 0.5, o[2] + 0.5 },
             amount = ore_veins.starter_amount(surface, theme, name, 160),
         }
+        ore_visibility.reveal(name)
     end
     -- The starter pool comes stocked.
     if theme.fish and lt.x <= 6 and rb.x > 6 and lt.y <= 0 and rb.y > 0 then

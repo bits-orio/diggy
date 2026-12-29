@@ -31,6 +31,10 @@ local admin_kit = require("scripts.admin_kit")
 local sim = require("scripts.sim")
 local planets = require("scripts.planets")
 local demolishers = require("scripts.demolishers")
+local ore_visibility = require("scripts.ore_visibility")
+local rumbles = require("scripts.rumbles")
+local recycling_hints = require("scripts.recycling_hints")
+recycling_hints.register(bus)
 
 -- No crashed spaceship in a cave: disable freeplay's crash site and intro.
 -- (Mods init before the freeplay scenario reads these flags.)
@@ -115,6 +119,7 @@ script.on_configuration_changed(function()
         game.print({ "diggy.demolishers-healed", demolishers_removed })
         log("[DIGGY] removed " .. demolishers_removed .. " roaming demolishers and the planets' own territories")
     end
+    ore_visibility.heal_save(planets.is_diggy)
     if not storage.pending_collapses then collapse.on_init() end
     -- ADR 0008: the stress ledger is gone; clear dead state from old saves.
     storage.stress = nil
@@ -251,6 +256,7 @@ local function on_dig(event)
         dig_spawner.on_dig(dig)
         threats.on_dig(dig)
         caverns.on_dig(dig)
+        recycling_hints.on_dig(dig)
     end
     charting.on_dig(dig)
     skylights.on_dig(dig.surface, dig.position.x, dig.position.y)
@@ -473,11 +479,14 @@ end)
 bus.tick(function(event)
     pop_text.tick(event.tick)
     collapse.tick()
+    rumbles.tick(event.tick)
     sim.step()
 end)
 
 bus.on(defines.events.on_chunk_generated, world.on_chunk_generated)
 bus.on(defines.events.on_chunk_charted, world.on_chunk_charted)
+
+bus.on(defines.events.on_force_created, ore_visibility.on_force_created)
 
 bus.on(defines.events.on_player_created, function(event)
     charting.on_player_created(event)

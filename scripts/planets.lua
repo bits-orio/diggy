@@ -52,14 +52,22 @@ planets.THEMES = {
             { name = "yumako-tree", chance = 0.008 }, { name = "jellystem", chance = 0.008 },
         },
         floor = { "midland-turquoise-bark", "midland-cracked-lichen", "lowland-olive-blubber", "midland-yellow-crust" },
+        -- Farmland: patches of natural soil for yumako and jellystem, and
+        -- pools of their wetlands, where artificial soil can be laid.
+        soil = { { tile = "natural-yumako-soil", seed = 2610 }, { tile = "natural-jellynut-soil", seed = 2620 } },
+        pools = { "wetland-yumako", "wetland-green-slime", "wetland-jellynut" },
         starter = { "stone" },
         ores = { { name = "stone", control = "gleba_stone", seed = 2500, width = 0.05, min_depth = 20, base = 400, per_dist = 2 } },
         controls = { stone = "gleba_stone" },
+        -- Pentapods hit far harder than biters of the same evolution: packs
+        -- of 60%, and the region's edge starts small (Discord, Dec 2026:
+        -- big stompers met a team on its first Gleba tiles at evolution 0.93).
+        ramp = 150,
         threats = {
-            { biter = "small-wriggler-pentapod", spitter = "small-strafer-pentapod", worm = "gleba-spawner-small", nest1 = "gleba-spawner-small", nest2 = "gleba-spawner-small" },
-            { biter = "medium-wriggler-pentapod", spitter = "medium-strafer-pentapod", worm = "gleba-spawner-small", nest1 = "gleba-spawner-small", nest2 = "gleba-spawner" },
-            { biter = "big-wriggler-pentapod", spitter = "big-strafer-pentapod", worm = "gleba-spawner", nest1 = "gleba-spawner", nest2 = "gleba-spawner" },
-            { biter = "big-wriggler-pentapod", spitter = "big-stomper-pentapod", worm = "gleba-spawner", nest1 = "gleba-spawner", nest2 = "gleba-spawner" },
+            { biter = "small-wriggler-pentapod", spitter = "small-strafer-pentapod", worm = "gleba-spawner-small", nest1 = "gleba-spawner-small", nest2 = "gleba-spawner-small", scale = 0.6 },
+            { biter = "medium-wriggler-pentapod", spitter = "medium-strafer-pentapod", worm = "gleba-spawner-small", nest1 = "gleba-spawner-small", nest2 = "gleba-spawner", scale = 0.6 },
+            { biter = "big-wriggler-pentapod", spitter = "big-strafer-pentapod", worm = "gleba-spawner", nest1 = "gleba-spawner", nest2 = "gleba-spawner", scale = 0.6 },
+            { biter = "big-wriggler-pentapod", spitter = "big-stomper-pentapod", worm = "gleba-spawner", nest1 = "gleba-spawner", nest2 = "gleba-spawner", scale = 0.6 },
         },
     },
     aquilo = {
@@ -188,6 +196,13 @@ function planets.threat_tier(surface, evolution, x, y)
     if not t or not t.threats then return nil end
     if #t.threats == 0 then return false end
     local i = evolution >= 0.85 and 4 or evolution >= 0.55 and 3 or evolution >= 0.25 and 2 or 1
+    -- A ramp, in a region of Nauvis: its first tiles field the weakest tier
+    -- however far evolution has gone, one step stronger every `ramp` tiles
+    -- further out. The planet itself has no edge to ramp from.
+    if t.ramp and x and planets.base(surface) == "nauvis" then
+        local into = math.sqrt(x * x + y * y) - planets.core_max()
+        i = math.min(i, 1 + math.floor(math.max(into, 0) / t.ramp))
+    end
     return t.threats[math.min(i, #t.threats)]
 end
 
@@ -231,9 +246,38 @@ function planets.buildable(surface)
     return base ~= "nauvis" and surface.planet ~= nil
 end
 
+-- Soil comes in patches a few tiles to a dozen wide, about one floor tile
+-- in ten for each kind.
+local SOIL_SCALE, SOIL_THRESHOLD = 16, 0.45
+
+local function soil_at(theme, seed, x, y)
+    local s = seed % 65536
+    for _, soil in pairs(theme.soil or {}) do
+        if prototypes.tile[soil.tile] and Simplex.d2(x / SOIL_SCALE, y / SOIL_SCALE, s + soil.seed) > SOIL_THRESHOLD then
+            return soil.tile
+        end
+    end
+end
+
 function planets.floor(surface, seed, x, y)
-    local f = (planets.theme(surface, x, y) or planets.THEMES.nauvis).floor
+    local theme = planets.theme(surface, x, y) or planets.THEMES.nauvis
+    local soil = theme.soil and soil_at(theme, seed, x, y)
+    if soil then return soil end
+    local f = theme.floor
     return f[hash.range(seed, x, y, S_FLOOR, 1, #f)]
+end
+
+-- A pool's liquid. A theme with several picks them by broad noise, so each
+-- pool is mostly one kind.
+local POOL_SCALE = 40
+function planets.pool(surface, x, y)
+    local theme = planets.theme(surface, x, y)
+    if not theme then return "water" end
+    local list = theme.pools
+    if not list then return theme.pool end
+    local n = Simplex.d2(x / POOL_SCALE, y / POOL_SCALE, seed_of(surface) % 65536 + 2630)
+    local pick = list[math.min(#list, math.floor((n + 1) / 2 * #list) + 1)]
+    return prototypes.tile[pick] and pick or theme.pool
 end
 
 return planets

@@ -71,7 +71,7 @@ local function carve_pocket(surface, c, p, force)
             if not pillar and (dx / p.rx) ^ 2 + (dy / p.ry) ^ 2 <= wob * wob then tiles[#tiles + 1] = { x, y } end
         end
     end
-    for _, t in pairs(tiles) do world.carve_tile(surface, t[1], t[2], force, true) end
+    for _, t in pairs(tiles) do world.carve_tile(surface, t[1], t[2], true) end
     world.advance_frontier(surface, tiles)
 end
 

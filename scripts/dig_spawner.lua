@@ -4,12 +4,14 @@
 -- which follows the team's own evolution. This module is the seed the threat
 -- registry (ADR 0002) grows from.
 local hash = require("scripts.lib.hash")
+local pop_text = require("scripts.pop_text")
 local planets = require("scripts.planets")
 -- World is required lazily (world -> collapse -> ... load order).
 local world_module
 local function require_world() return world_module end
 local ice = require("scripts.ice")
 local demolishers = require("scripts.demolishers")
+local rumbles = require("scripts.rumbles")
 local function require_ice_freeze(nest) ice.freeze(nest) end
 
 local dig_spawner = {}
@@ -21,7 +23,7 @@ local PEACEFUL_DEPTH = 65
 local NEST_CAP, NEST_CAP_RADIUS = 2, 40
 
 -- Hash stream ids (keep unique across all dig modules).
-local S_SPAWN, S_TYPE, S_COUNT, S_NEST_KIND = 10, 11, 12, 13
+local S_SPAWN, S_TYPE, S_COUNT, S_NEST_KIND, S_WAKE_DIR = 10, 11, 12, 13, 14
 
 local UNIT_LADDER = {
     { evolution = 0.00, biter = "small-biter", spitter = "small-spitter", worm = "small-worm-turret" },
@@ -86,50 +88,111 @@ local function spawn_units(surface, position, tier, seed, x, y, count_override)
     end
 end
 
--- A demolisher needs room: it wakes in a chamber it breaks open around the
--- dig (The Cave's envelope idea), then patrols its home (scripts/demolishers).
--- None wakes while another is near: the roll passes quietly.
-local function wake_demolisher(surface, position, name, x, y)
-    if not demolishers.can_wake(surface, position) then return end
+-- A demolisher needs room: it wakes in a chamber it breaks open
+-- (The Cave's envelope idea), then patrols its home (scripts/demolishers).
+local CHAMBER_RADIUS = 6
+
+local function carve_chamber(surface, cx, cy, from)
     local world = require_world()
     local carved = {}
-    for dx = -6, 6 do
-        for dy = -6, 6 do
-            if dx * dx + dy * dy <= 36 and world.carve_tile(surface, x + dx, y + dy, nil, true) then
-                carved[#carved + 1] = { x + dx, y + dy }
-            end
+    local function open(x, y)
+        if world.carve_tile(surface, x, y, true) then carved[#carved + 1] = { x, y } end
+    end
+    for dx = -CHAMBER_RADIUS, CHAMBER_RADIUS do
+        for dy = -CHAMBER_RADIUS, CHAMBER_RADIUS do
+            if dx * dx + dy * dy <= CHAMBER_RADIUS * CHAMBER_RADIUS then open(cx + dx, cy + dy) end
+        end
+    end
+    -- A short passage back to the dig, so it can come out.
+    if from then
+        local steps = math.max(math.abs(from.x - cx), math.abs(from.y - cy))
+        for i = 0, steps do
+            local x = math.floor(cx + (from.x - cx) * i / steps)
+            local y = math.floor(cy + (from.y - cy) * i / steps)
+            open(x, y); open(x + 1, y); open(x, y + 1)
         end
     end
     world.advance_frontier(surface, carved)
-    surface.create_entity { name = "big-explosion", position = position }
-    demolishers.wake(surface, position, name)
 end
 
-local function spawn_nest(surface, position, tier, seed, x, y)
-    if tier.no_nest then return spawn_units(surface, position, tier, seed, x, y) end
-    if surface.count_entities_filtered {
-            type = "unit-spawner", position = position, radius = NEST_CAP_RADIUS, limit = NEST_CAP,
-        } >= NEST_CAP then
-        return spawn_units(surface, position, tier, seed, x, y)
+-- Where a demolisher wakes: WAKE_DISTANCE from the dig, in the direction
+-- with the fewest of the players' buildings, so the warning has room to
+-- matter and the chamber does not open under the base.
+local WAKE_DISTANCE = 12
+local function wake_spot(surface, position, seed, x, y)
+    local best, best_count
+    local turn = hash.range(seed, x, y, S_WAKE_DIR, 0, 7)
+    for i = 0, 7 do
+        local a = (i + turn) % 8 * math.pi / 4
+        local c = { x = math.floor(position.x + math.cos(a) * WAKE_DISTANCE) + 0.5,
+            y = math.floor(position.y + math.sin(a) * WAKE_DISTANCE) + 0.5 }
+        local count = surface.count_entities_filtered {
+            position = c, radius = CHAMBER_RADIUS + 4, force = { "enemy", "neutral" }, invert = true,
+        }
+        if not best_count or count < best_count then best, best_count = c, count end
     end
-    local name = hash.roll(seed, x, y, S_NEST_KIND) < 0.6 and (tier.nest1 or "biter-spawner") or (tier.nest2 or "spitter-spawner")
-    local proto = prototypes.entity[name]
-    if proto and proto.type == "segmented-unit" then
-        return wake_demolisher(surface, position, name, x, y)
-    end
-    -- A spawner needs open space; in a tight tunnel fall back to a worm, and
-    -- failing even that, to units.
+    return best
+end
+
+rumbles.on_due("demolisher", function(surface, position, args)
+    if not demolishers.can_wake(surface, position) then return end
+    carve_chamber(surface, math.floor(position.x), math.floor(position.y), args.from)
+    surface.create_entity { name = "big-explosion", position = position }
+    demolishers.wake(surface, position, args.name)
+end)
+
+-- None wakes while another is near: the roll passes quietly.
+local function threaten_demolisher(surface, position, name, seed, x, y)
+    local spot = wake_spot(surface, position, seed, x, y)
+    if not demolishers.can_wake(surface, spot) then return end
+    pop_text.spawn(surface, position, { "diggy.ground-shakes-pop" }, { r = 1, g = 0.4, b = 0.1 })
+    rumbles.start(surface, spot, "demolisher", { name = name, from = { x = x, y = y } })
+end
+
+local function nest_capped(surface, position)
+    return surface.count_entities_filtered {
+        type = "unit-spawner", position = position, radius = NEST_CAP_RADIUS, limit = NEST_CAP,
+    } >= NEST_CAP
+end
+
+-- A spawner needs open space; in a tight tunnel fall back to a worm, and
+-- failing even that, to units.
+local function place_nest(surface, position, name, tier, seed, x, y)
     local spot = surface.find_non_colliding_position(name, position, 5, 0.5)
     if not spot and tier.worm then
         name = tier.worm
         spot = surface.find_non_colliding_position(name, position, 3, 0.5)
     end
-    if spot then
-        local nest = surface.create_entity { name = name, position = spot, force = "enemy" }
-        if nest and tier.frozen then require_ice_freeze(nest) end
-    else
-        spawn_units(surface, position, tier, seed, x, y)
+    if not spot then return spawn_units(surface, position, tier, seed, x, y) end
+    local nest = surface.create_entity { name = name, position = spot, force = "enemy" }
+    if nest and tier.frozen then require_ice_freeze(nest) end
+end
+
+-- The tier where the dig happened, or false where nothing spawns.
+local function tier_at(surface, x, y)
+    local evolution = game.forces.enemy.get_evolution_factor(surface)
+    local planet_tier = planets.threat_tier(surface, evolution, x, y)
+    if planet_tier == false then return false end
+    return planet_tier or tier_for(evolution)
+end
+
+-- Due after the warning: a sibling nest may have filled the cap meanwhile.
+rumbles.on_due("nest", function(surface, position, args)
+    local tier = tier_at(surface, args.x, args.y)
+    if not tier or nest_capped(surface, position) then return end
+    place_nest(surface, position, args.name, tier, surface.map_gen_settings.seed, args.x, args.y)
+end)
+
+local function spawn_nest(surface, position, tier, seed, x, y)
+    if tier.no_nest or nest_capped(surface, position) then
+        return spawn_units(surface, position, tier, seed, x, y)
     end
+    local name = hash.roll(seed, x, y, S_NEST_KIND) < 0.6 and (tier.nest1 or "biter-spawner") or (tier.nest2 or "spitter-spawner")
+    local proto = prototypes.entity[name]
+    if proto and proto.type == "segmented-unit" then
+        return threaten_demolisher(surface, position, name, seed, x, y)
+    end
+    rumbles.start(surface, position, "nest", { name = name, x = x, y = y })
 end
 
 function dig_spawner.on_dig(dig)
@@ -150,10 +213,8 @@ function dig_spawner.on_dig(dig)
         return
     end
 
-    local tier = tier_for(game.forces.enemy.get_evolution_factor(surface))
-    local planet_tier = planets.threat_tier(surface, game.forces.enemy.get_evolution_factor(surface), x, y)
-    if planet_tier == false then return end
-    if planet_tier then tier = planet_tier end
+    local tier = tier_at(surface, x, y)
+    if not tier then return end
     if roll < nest_chance then
         spawn_nest(surface, position, tier, seed, x, y)
     else

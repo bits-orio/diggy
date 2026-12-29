@@ -6,4 +6,4 @@ Our own measurements showed that the honest ledger at steady state equals a pure
 
 Consequences: history cannot poison anything (old-save corruption vanishes — there is no stored stress); identical geometry always reads identically (player-predictable); grace periods, plug rocks, /diggy-vent, per-entity reach records, charge-symmetry guards, and arming stress dumps are deleted. Thresholds (3.57/3.3), the disc mask, support strengths, worm protection, countdowns, and warning markers carry over unchanged — faithful to the original's intended outcome, not its cache. Support Struts research now applies to ALL of a force's walls the moment a tier completes (reach is read live at evaluation).
 
-Cost: ~81 tile reads + one entity query per evaluated cell, only on world-changing events. Trivial at hand-digging rates; the automated sim throttles itself.
+Cost: ~100 tile reads (a 10x10 window since the cell-centred kernel of Dec 2026, which made stress the same for a layout turned a quarter turn) + one entity query per evaluated cell, only on world-changing events. Trivial at hand-digging rates; the automated sim throttles itself.

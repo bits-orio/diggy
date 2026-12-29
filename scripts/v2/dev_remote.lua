@@ -32,6 +32,10 @@ function M.register()
         evaluate = function(surface_index, x, y, radius)
             collapse.evaluate_around(game.surfaces[surface_index], { x = x, y = y }, radius)
         end,
+        -- Stress of one cell (test probe), computed from the mirror.
+        stress_at = function(surface_index, x, y)
+            return collapse.compute_cell(game.surfaces[surface_index], x, y)
+        end,
         -- What the save decided about planet regions (see planets.start_save).
         planet_state = function()
             return { regions = storage.regions, layout = storage.region_layout, vanilla = storage.vanilla_surfaces }

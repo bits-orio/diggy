@@ -2,8 +2,9 @@
 -- the Diggy 0.5.0 swarm: map-gen and dig-woken demolishers roamed the cave, and
 -- every rock they crushed rolled a new dig spawn.
 --   step 1: rocks killed by the enemy force open the rock but wake nothing
---   step 2: a player's dig on a nest roll wakes one demolisher with a home
---   step 3: more digs near it wake no second one
+--   step 2: a player's dig on a nest roll rumbles: nothing wakes yet
+--   step 3: after the warning one demolisher woke with a home, away from
+--           the dig; more digs near it wake no second one
 --   step 4: a new Vulcanus surface has no map-gen territories
 --   final:  the demolisher broke no rock while it patrolled, and the save
 --           repair removes a roaming demolisher and a map-style territory
@@ -61,16 +62,26 @@ local function step2(surface, check)
         and hostiles(surface, s.c) == s.hostiles0,
         serpent.line { dug = s.enemy_dug, units = near(surface, s.c, 200), hostiles = hostiles(surface, s.c), before = s.hostiles0 })
     remote.call("diggy-dev", "set_setting", "diggy-cavern-chance", 0)
+    s.dug_at = rocks(surface, s.c, 1)[1]
+    s.dug_at = s.dug_at and s.dug_at.position
     s.player_dug = dig(surface, s.c, 1)
+    check("demolishers: a dig rumbles before anything wakes", s.player_dug == 1 and near(surface, s.c, 200) == 0,
+        serpent.line { dug = s.player_dug, units = near(surface, s.c, 200) })
 end
 
 local function step3(surface, check)
     if not s.c then return end
     local units = surface.get_segmented_units()
     local home = units[1] and units[1].territory
-    check("demolishers: a dig wakes one with a small home",
+    check("demolishers: after the warning one wakes with a small home",
         near(surface, s.c, 200) == 1 and home ~= nil and #home.get_chunks() <= 9,
         serpent.line { dug = s.player_dug, units = near(surface, s.c, 200), chunks = home and #home.get_chunks() })
+    -- It woke a chamber away from the dig, not under the digger.
+    local head = units[1] and units[1].get_body_nodes()[1]
+    local d = head and s.dug_at and math.sqrt((head.x - s.dug_at.x) ^ 2 + (head.y - s.dug_at.y) ^ 2)
+    check("demolishers: it wakes away from the dig", d ~= nil and d >= 6, serpent.line { distance = d })
+    remote.call("diggy-dev", "set_setting", "diggy-dig-nest-chance", 1)
+    remote.call("diggy-dev", "set_setting", "diggy-dig-biter-chance", 0)
     s.more_dug = dig(surface, s.c, 30)
     s.watch = true
 end

@@ -166,4 +166,11 @@ data:extend({
         default_value = false,
         order = "d-a",
     },
+    {
+        type = "bool-setting",
+        setting_type = "runtime-per-user",
+        name = "diggy-vein-notices",
+        default_value = true,
+        order = "d-b",
+    },
 })

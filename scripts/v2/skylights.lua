@@ -47,6 +47,10 @@ end
 
 local function key(si, i, j) return si .. ":" .. i .. "," .. j end
 
+-- Other features react when a skylight lights (skylit solar panels).
+local lit_listeners = {}
+function skylights.on_lit(fn) lit_listeners[#lit_listeners + 1] = fn end
+
 function skylights.light(surface, s)
     local k = key(surface.index, s.i, s.j)
     if lit()[k] then return end
@@ -61,6 +65,7 @@ function skylights.light(surface, s)
             scale = s.r / 1.5, intensity = 0.95, color = { 1, 0.9, 0.7 } }.id,
     }
     lit()[k] = { surface_index = surface.index, x = s.x, y = s.y, r = s.r, ids = ids }
+    for _, fn in pairs(lit_listeners) do fn(surface, lit()[k]) end
 end
 
 -- A dig opened floor: light any hidden skylight it reached.
@@ -120,7 +125,12 @@ local function on_strikes(event)
         elseif hash.roll(math.floor(s.x), math.floor(s.y), event.tick, S_STRIKE) < (storage.sky_strike_rate or 0.16) then
             local a = hash.roll(math.floor(s.x), math.floor(s.y), event.tick, S_STRIKE + 1) * 2 * math.pi
             local d = math.sqrt(hash.roll(math.floor(s.x), math.floor(s.y), event.tick, S_STRIKE + 2)) * s.r * 0.8
-            surface.execute_lightning { name = "lightning", position = { s.x + math.cos(a) * d, s.y + math.sin(a) * d } }
+            local x, y = s.x + math.cos(a) * d, s.y + math.sin(a) * d
+            -- Lightning is Fulgora's alone: a skylight on a frayed region
+            -- seam never strikes the ground on the other side.
+            if is_fulgora(surface, x, y) then
+                surface.execute_lightning { name = "lightning", position = { x, y } }
+            end
         end
     end
 end
@@ -133,6 +143,10 @@ function skylights.register(bus)
         return skylights.near(game.surfaces[surface_index], { x = x, y = y }, r)
     end)
     bus.remote("strike_rate", function(p) storage.sky_strike_rate = p end)
+    -- Light whatever skylight a dig at (x, y) would reach (tests).
+    bus.remote("light_near", function(surface_index, x, y)
+        skylights.on_dig(game.surfaces[surface_index], x, y)
+    end)
     -- Find the nearest hidden spot to a position (for demos and tests),
     -- optionally not the one at (not_x, not_y).
     bus.remote("skylight_spot_near", function(surface_index, x, y, not_x, not_y)

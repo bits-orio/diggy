@@ -5,6 +5,11 @@ local DEV = true
 local failures, t = 0, {}
 local demolishers = require("demolishers")
 local gleba = require("gleba")
+local wall_orient = require("wall_orient")
+local rumble = require("rumble")
+local hints = require("hints")
+local skylit = require("skylit")
+local soil = require("soil")
 local planet_recipes = require("planet_recipes")
 
 local function check(name, ok, why)
@@ -285,6 +290,9 @@ script.on_event(defines.events.on_entity_died, function(event)
     gleba.on_rock_died(event)
 end, { { filter = "type", type = "simple-entity" } })
 
+-- Step 3 comes after the 5-second rumble that step 2's dig starts.
+local DEMOLISHER_STEPS = { [70] = 1, [80] = 2, [400] = 3, [410] = 4 }
+
 script.on_event(defines.events.on_tick, function(e)
     local surface = game.surfaces.nauvis
     -- Both noisy halls stay loud (a sweep closes every few ticks on this map)
@@ -323,6 +331,7 @@ script.on_event(defines.events.on_tick, function(e)
         end
     elseif e.tick == 30 then
         check("digging opens floor", open_tiles(surface, 0, 0, 40) > t.open0, t.open0)
+        quiet("ore in pickers", function() hints.ore(surface, check) end)
     elseif e.tick == 40 then
         if DEV then quiet("noise scenes", function() noise_scenes(surface) end) end
     elseif e.tick >= 50 and e.tick <= 52 then
@@ -334,17 +343,35 @@ script.on_event(defines.events.on_tick, function(e)
         if SPACE_AGE then
             check("the first planet wall needs stone walls", techs["diggy-wall-tungsten"].prerequisites["stone-wall"] ~= nil, "")
         end
-    elseif e.tick >= 70 and e.tick <= 100 and e.tick % 10 == 0 then
-        local step = demolishers.steps[e.tick / 10 - 6]
-        if DEV and SPACE_AGE then quiet("demolishers step " .. (e.tick / 10 - 6), function() step(surface, check) end) end
+    elseif DEMOLISHER_STEPS[e.tick] then
+        local i = DEMOLISHER_STEPS[e.tick]
+        if DEV and SPACE_AGE then quiet("demolishers step " .. i, function() demolishers.steps[i](surface, check) end) end
     elseif e.tick == 120 then
         if SPACE_AGE then quiet("planet recipes setup", function() planet_recipes.setup(surface, check) end) end
     elseif e.tick == 110 then
         if DEV and SPACE_AGE then quiet("gleba setup", function() gleba.setup(surface, check) end) end
     elseif e.tick == 640 then
         if DEV and SPACE_AGE then quiet("gleba final", function() gleba.final(surface, check) end) end
-    elseif e.tick == 650 then
+    elseif e.tick == 1000 then
         if DEV and SPACE_AGE then quiet("demolishers final", function() demolishers.final(surface, check) end) end
+    elseif e.tick == 130 then
+        if DEV then quiet("rumble setup", function() rumble.setup(surface, check) end) end
+    elseif e.tick == 140 then
+        if SPACE_AGE then quiet("vault setup", function() hints.vault_setup(surface, check) end) end
+    elseif e.tick == 145 then
+        if SPACE_AGE then quiet("vault robots", function() hints.vault_robots(surface, check) end) end
+    elseif e.tick == 150 then
+        if DEV and SPACE_AGE then quiet("skylit solar", function() skylit.run(surface, check) end) end
+    elseif e.tick == 160 then
+        if DEV and SPACE_AGE then quiet("Gleba soil", function() soil.run(surface, check) end) end
+    elseif e.tick == 440 then
+        if DEV then quiet("rumble final", function() rumble.final(surface, check) end) end
+    elseif e.tick == 900 then
+        if DEV and SPACE_AGE then quiet("Gleba farm", function() soil.final(surface, check) end) end
+    elseif e.tick == 560 then
+        if SPACE_AGE then quiet("vault final", function() hints.vault_final(surface, check) end) end
+    elseif e.tick == 450 then
+        if DEV then quiet("wall orientation", function() wall_orient.run(surface, check) end) end
     elseif e.tick == 500 then
         if DEV and SPACE_AGE then quiet("Fulgora check", function() fulgora_check(surface) end) end
     elseif e.tick == 700 then

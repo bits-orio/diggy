@@ -56,14 +56,14 @@ local function clear_tile(surface, x, y)
     end
 end
 
-local function open_tile(surface, x, y, force)
+local function open_tile(surface, x, y)
     clear_tile(surface, x, y)
-    world.carve_tile(surface, x, y, force, true)
+    world.carve_tile(surface, x, y, true)
 end
 
-local function rock_tile(surface, x, y, force)
+local function rock_tile(surface, x, y)
     clear_tile(surface, x, y)
-    world.carve_tile(surface, x, y, force, true)
+    world.carve_tile(surface, x, y, true)
     local theme = planets.theme(surface, x, y) or planets.THEMES.nauvis
     local tile = surface.get_tile(x, y)
     if tile.valid and tile.name ~= "out-of-map" and not tile.name:find("water") then
@@ -79,9 +79,9 @@ local function build_hall(surface, force, x0, y0, spacing, name, label, color, q
     for x = x0 - 2, x0 + w + 1 do
         for y = y0 - 2, y0 + h + 1 do
             if x < x0 or x >= x0 + w or y < y0 or y >= y0 + h then
-                rock_tile(surface, x, y, force)
+                rock_tile(surface, x, y)
             else
-                open_tile(surface, x, y, force)
+                open_tile(surface, x, y)
             end
         end
     end
@@ -217,9 +217,9 @@ local function showcase(player)
     for x = x0 - 2, x0 + total + 1 do
         for y = y0 - 4, y0 + h + 3 do
             if x < x0 or x > x0 + total - 1 or y < y0 - 2 or y > y0 + h + 1 then
-                rock_tile(surface, x, y, force)
+                rock_tile(surface, x, y)
             else
-                open_tile(surface, x, y, force)
+                open_tile(surface, x, y)
             end
         end
     end

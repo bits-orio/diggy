@@ -76,19 +76,19 @@ local ROOM_TYPES = {
 -- actually OPENED (void→floor) — only those owe ceiling debt; overlap with
 -- already-open space must never double-charge (it once stacked cells to 9+,
 -- beyond any pillar's reach).
-local function carve_tile(surface, x, y, force, carved, skip_vein, opened)
-    if world.carve_tile(surface, x, y, force, skip_vein) and opened then
+local function carve_tile(surface, x, y, carved, skip_vein, opened)
+    if world.carve_tile(surface, x, y, skip_vein) and opened then
         opened[#opened + 1] = { x, y }
     end
     carved[#carved + 1] = { x, y }
 end
 
-local function carve_disc(surface, cx, cy, radius, force, carved, skip_vein, opened)
+local function carve_disc(surface, cx, cy, radius, carved, skip_vein, opened)
     for x = cx - radius, cx + radius do
         for y = cy - radius, cy + radius do
             local dx, dy = x - cx, y - cy
             if dx * dx + dy * dy <= radius * radius then
-                carve_tile(surface, x, y, force, carved, skip_vein, opened)
+                carve_tile(surface, x, y, carved, skip_vein, opened)
             end
         end
     end
@@ -295,11 +295,11 @@ local function make_room(surface, cx, cy, seed, force, carved)
     local room_tiles, opened = {}, {}
     if picked.kind == "sanctuary" and oasis.available() then
         -- Bulk carve (one entity query, only the rim feeds the frontier)
-        local rim, voids = oasis.carve(world, surface, cx, cy, radius, force)
+        local rim, voids = oasis.carve(world, surface, cx, cy, radius)
         room_tiles = rim
         for i = 1, voids do opened[i] = true end
     else
-        carve_disc(surface, cx, cy, radius, force, room_tiles, picked.kind == "sanctuary", opened)
+        carve_disc(surface, cx, cy, radius, room_tiles, picked.kind == "sanctuary", opened)
     end
     for _, t in pairs(room_tiles) do carved[#carved + 1] = t end
     if #opened < 10 then
@@ -491,9 +491,9 @@ function caverns.on_dig(dig)
     for step = 1, length do
         cx, cy = cx + dir[1], cy + dir[2]
         -- 3-wide swath: the tile plus both perpendicular neighbours.
-        carve_tile(surface, cx, cy, force, carved, nil, opened)
-        carve_tile(surface, cx + dir[2], cy + dir[1], force, carved, nil, opened)
-        carve_tile(surface, cx - dir[2], cy - dir[1], force, carved, nil, opened)
+        carve_tile(surface, cx, cy, carved, nil, opened)
+        carve_tile(surface, cx + dir[2], cy + dir[1], carved, nil, opened)
+        carve_tile(surface, cx - dir[2], cy - dir[1], carved, nil, opened)
         min_x, min_y = math.min(min_x, cx), math.min(min_y, cy)
         max_x, max_y = math.max(max_x, cx), math.max(max_y, cy)
         -- Snake: reconsider heading every few steps.

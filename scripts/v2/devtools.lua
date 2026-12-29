@@ -12,7 +12,7 @@ local devtools = {}
 local function carve_all(surface, tiles)
     local opened = {}
     for _, t in pairs(tiles) do
-        if world.carve_tile(surface, t[1], t[2], game.forces.player, false) then opened[#opened + 1] = t end
+        if world.carve_tile(surface, t[1], t[2], false) then opened[#opened + 1] = t end
     end
     world.advance_frontier(surface, tiles)
     return #opened

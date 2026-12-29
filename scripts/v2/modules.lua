@@ -5,6 +5,7 @@
 local MODULES = {
     "chute",
     "skylights",
+    "skylit_solar",
     "lava2",
     "noise",
     "oasis",

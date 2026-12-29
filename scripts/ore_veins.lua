@@ -20,6 +20,8 @@ local Simplex = require("scripts.lib.simplex")
 local hash = require("scripts.lib.hash")
 local planets = require("scripts.planets")
 local pools = require("scripts.lib.pools")
+local ore_visibility = require("scripts.ore_visibility")
+local recycling_hints = require("scripts.recycling_hints")
 
 local ore_veins = {}
 local place_find -- defined below materialize
@@ -237,9 +239,23 @@ function ore_veins.ore_amount(ore, distance, richness, richness_mult)
     return amount
 end
 
--- Materialize the vein (if any) at a tile — used for manual digs and for
--- cavern-carved tiles alike. `force` (optional) receives the discovery notice.
-function ore_veins.materialize(surface, tile_x, tile_y, force)
+-- First exposure of a vein: floating text for the player who dug it, never
+-- chat (a busy team's chat filled with notices). Wells are scattered, so a
+-- field-sized radius for them, or every well would announce itself.
+local function announce(player, surface, kind, name, created)
+    if not (player and player.valid) then return end
+    if not settings.get_player_settings(player)["diggy-vein-notices"].value then return end
+    local x, y = created.position.x, created.position.y
+    if surface.count_entities_filtered { name = name, position = { x, y }, radius = kind == "well" and 12 or 1.6 } > 1 then return end
+    player.create_local_flying_text {
+        text = { "diggy.vein-discovered", "[entity=" .. name .. "]", created.localised_name },
+        surface = surface, position = { x, y - 0.5 }, color = { 1, 0.9, 0.3 }, time_to_live = 150,
+    }
+end
+
+-- Materialize the vein (if any) at a tile, for manual digs and for
+-- cavern-carved tiles alike. `player` (optional, the digger) sees the notice.
+function ore_veins.materialize(surface, tile_x, tile_y, player)
     local tile = surface.get_tile(tile_x, tile_y)
     if not tile.valid or pools.is_pool(tile.name) then
         return
@@ -248,14 +264,9 @@ function ore_veins.materialize(surface, tile_x, tile_y, force)
     if kind then
         local x, y = tile_x + 0.5, tile_y + 0.5
         local created = surface.create_entity { name = name, position = { x, y }, amount = amount }
-        -- First exposure of a vein gets a chat notice, scoped to the digger's
-        -- force (under MTS only that team sees its own discoveries). Wells
-        -- are scattered, so a field-sized radius for them, or every well
-        -- would announce itself.
-        if created and force
-            and surface.count_entities_filtered { name = name, position = { x, y }, radius = kind == "well" and 12 or 1.6 } <= 1 then
-            force.print({ "diggy.vein-discovered", "[entity=" .. name .. "]", created.localised_name })
-        end
+        if not created then return end
+        ore_visibility.reveal(name)
+        announce(player, surface, kind, name, created)
         return
     end
     local theme = planets.theme(surface, tile_x, tile_y)
@@ -278,18 +289,19 @@ function place_find(surface, theme, x, y, seed)
         if prototypes.entity[f.name] and hash.roll(seed, x, y, S_FIND + i) < f.chance then
             -- Big finds (a vault) sit embedded in the rock around the tile.
             local pos = f.embed and { x + 0.5, y + 0.5 } or surface.find_non_colliding_position(f.name, { x + 0.5, y + 0.5 }, 2, 0.5)
-            if pos then surface.create_entity { name = f.name, position = pos } end
+            local found = pos and surface.create_entity { name = f.name, position = pos }
+            if found and f.name == "fulgoran-ruin-vault" then recycling_hints.on_vault(surface, found) end
             return
         end
     end
 end
 ore_veins.place_find = place_find
 
--- Ore an enemy uncovers is placed all the same, without a notice to the team
--- (a demolisher crushing its home would fill the chat).
+-- Only a player's own dig shows a notice; ore an enemy or a machine uncovers
+-- is placed all the same, quietly.
 function ore_veins.on_dig(dig)
-    local notify = not dig.hostile and dig.force or nil
-    ore_veins.materialize(dig.surface, math.floor(dig.position.x), math.floor(dig.position.y), notify)
+    local player = dig.player_index and game.get_player(dig.player_index) or nil
+    ore_veins.materialize(dig.surface, math.floor(dig.position.x), math.floor(dig.position.y), player)
 end
 
 return ore_veins

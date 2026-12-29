@@ -142,19 +142,20 @@ function mirror.tile_value(surface, x, y)
     return chunk.grid[(y - cy32 * 32) * 32 + (x - cx32 * 32) + 1]
 end
 
--- Fill `out` with the 9x9 tile codes around cell (cx, cy), row-major (y
--- outer) — the compute hot path reads the grid arrays directly instead of
--- paying a function call per tile.
+-- Fill `out` with the 10x10 tile codes around cell (cx, cy) (tiles cx-4 ..
+-- cx+5, the cell's own 2x2 in the middle), row-major (y outer) — the compute
+-- hot path reads the grid arrays directly instead of paying a function call
+-- per tile.
 function mirror.fill_window(surface, cx, cy, out)
     local n = 0
-    for ty = cy - 4, cy + 4 do
+    for ty = cy - 4, cy + 5 do
         local cy32 = math.floor(ty / 32)
         local row = (ty - cy32 * 32) * 32 + 1
         local tx = cx - 4
-        while tx <= cx + 4 do
+        while tx <= cx + 5 do
             local cx32 = math.floor(tx / 32)
             local grid = chunk_at(surface, cx32, cy32).grid
-            local last = math.min(cx + 4, cx32 * 32 + 31)
+            local last = math.min(cx + 5, cx32 * 32 + 31)
             local base = row - cx32 * 32
             for x = tx, last do
                 n = n + 1
