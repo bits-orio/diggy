@@ -1,4 +1,19 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.5.3
+Date: 2026-12-28
+  Features:
+    - Solar panels in the sun of a lit Fulgora skylight give 5x their output.
+    - The Gleba region has natural yumako and jellynut soil, and wetlands where artificial soil can be laid.
+    - Hints for Recycling: entering the Fulgora region, an uncovered vault, a destroyed vault, and the research and vault tooltips say how it is unlocked.
+  Changes:
+    - A dig that wakes a nest, worm or demolisher rumbles for 5 seconds first. Demolishers wake in a chamber about 12 tiles from the dig.
+    - Enemies in the Gleba region start weak at its edge and grow stronger further in. Their packs are smaller.
+    - New ore veins float up for the player who dug them instead of appearing in chat. New per-player setting "Show new ore veins".
+  Bugfixes:
+    - Iron ore, copper ore and other ores were missing from filter pickers.
+    - The same wall layout could hold one way and collapse turned 90 degrees.
+    - Lightning only strikes inside the Fulgora region.
+---------------------------------------------------------------------------------------------------
 Version: 0.5.2
 Date: 2026-12-23
   Features:
